@@ -317,6 +317,24 @@ Contrato que **no se puede romper**:
 | Dependencia de Node/npm/navegador en runtime | Sí | **No** |
 | Instalador | — | **5–10 MB** |
 
+### 9.1 Medición de arranque
+
+El shell trae un diagnóstico opcional: si el proceso recibe la variable
+`STORYGRAPH_STARTUP_LOG` con una ruta de archivo, escribe una línea por etapa
+(`setup`, `page_load_finished`, `window_fit`, `frontend_ready`) con los
+milisegundos desde el inicio del proceso. Sin esa variable no hace nada.
+
+```powershell
+$env:STORYGRAPH_STARTUP_LOG = "$env:TEMP\storygraph-startup.log"
+& ".\src-tauri\target\release\storygraph.exe"
+Get-Content "$env:TEMP\storygraph-startup.log"
+```
+
+Medición en la máquina de desarrollo (i5-8265U, 1366×768, build release
+`--no-bundle`, 4 corridas): `setup` ≈ 434 ms, `page_load_finished` ≈ 524 ms,
+**`frontend_ready` ≈ 618 ms de mediana**. El lanzador anterior (VBS + npm +
+Vite + navegador) tardaba 4–13 s.
+
 ---
 
 ## 10. Riesgos y mitigaciones
