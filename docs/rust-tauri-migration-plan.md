@@ -401,6 +401,34 @@ npm run tauri build
 }
 ```
 
+### 11.1 Iconos y empaquetado
+
+`src-tauri/app-icon.svg` es la fuente (1024×1024, cuadrado con el rayo del
+favicon sobre fondo oscuro). Ojo: `public/favicon.svg` no sirve directo — mide
+48×46 y usa `color(display-p3 …)`, que `tauri icon` no entiende (pinta negro).
+Por eso el SVG fuente tiene esos `style` eliminados y conserva los `fill` hex.
+
+```powershell
+npx tauri icon .\src-tauri\app-icon.svg
+```
+
+> Trampa: `tauri-build` no invalida su caché cuando cambian los iconos, así que
+> el `.exe` sale con el icono viejo. Hay que borrar `target\release\build\storygraph-*`
+> antes de recompilar.
+
+```powershell
+# Instaladores (MSI + NSIS)
+npm run tauri build
+
+# Salidas
+# target\release\bundle\msi\StoryGraph_<version>_x64_en-US.msi
+# target\release\bundle\nsis\StoryGraph_<version>_x64-setup.exe
+```
+
+El instalador NSIS crea acceso directo en el menú Inicio (y opcionalmente en el
+escritorio). Para probar sin instalar, el acceso directo del escritorio apunta a
+`target\release\storygraph.exe`.
+
 ---
 
 ## 12. Decisiones abiertas
