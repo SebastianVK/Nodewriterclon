@@ -55,7 +55,6 @@ function CardNodeComponent({ data, selected }: NodeProps) {
     : null;
   return (
     <GlassCard
-      live
       className={`card-node card-glass${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}${fresh ? ' fresh' : ''}`}
       style={{ ['--card-color' as string]: card.color, ['--dx' as string]: `${dx}px`, ['--dy' as string]: `${dy}px` }}
       onPointerMove={(e) => {
