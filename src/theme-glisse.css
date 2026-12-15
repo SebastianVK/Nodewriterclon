@@ -1,0 +1,64 @@
+/* ============================================================
+   Tema Glisse (rama feat/theme-glisse)
+
+   Sustituye el vidrio propio por el componente <Glass> de glisse.
+   Sólo lo necesario para probar el lienzo y las tarjetas: el resto de la
+   interfaz sigue con sus estilos.
+
+   Reglas que se respetan aquí (skill glisse):
+   - el fondo va marcado con data-glisse-backdrop;
+   - la forma sale del border-radius de la tarjeta;
+   - el vidrio pone el tinte, el borde y el desenfoque.
+   ============================================================ */
+
+/* glisse pinta la cara del vidrio en el mismo elemento que la tarjeta, y
+   nuestro CSS se carga después de App.css: cualquier `background` o
+   `backdrop-filter` aquí taparía la cara de glisse. Por eso no se anula nada:
+   se restablece la cara de glisse (mismos valores que .lg-glass) y sólo se
+   quitan las piezas del tema viejo que sí estorban. */
+.card-node.card-glass {
+  background-color: var(--lg-glass);
+  background-image: var(--lg-rim, none);
+  background-size: 100% 100%;
+  border: 0;
+  /* Borde de 0.5px + sombra suave de glisse, más el resplandor inferior con
+     el color de la tarjeta que ya tenía el tema. */
+  box-shadow:
+    inset 0 0 0 0.5px var(--lg-edge),
+    0 1px 3px var(--lg-drop),
+    var(--card-inset);
+  -webkit-backdrop-filter: blur(var(--lg-blur, 3px))
+    var(--lg-filter, brightness(var(--lg-gain, 1)) saturate(var(--lg-saturate, 1.5)));
+  backdrop-filter: blur(var(--lg-blur, 3px))
+    var(--lg-filter, brightness(var(--lg-gain, 1)) saturate(var(--lg-saturate, 1.5)));
+  padding: 0;
+  cursor: grab;
+}
+
+/* El brillo que seguía al cursor lo da ahora el propio vidrio. */
+.card-node.card-glass .card-shine {
+  display: none;
+}
+
+/* Selección: el vidrio no cambia de color, así que se marca con el anillo
+   exterior de siempre en lugar de con el borde. */
+.card-node.card-glass.selected {
+  box-shadow:
+    inset 0 0 0 0.5px var(--lg-edge),
+    0 0 0 2px var(--accent),
+    0 0 0 5px var(--accent-pale),
+    var(--card-inset);
+}
+
+/* El contenido necesita su propio aire dentro del vidrio. */
+.card-node.card-glass .card-body {
+  position: relative;
+  z-index: 1;
+}
+
+/* El fondo animado del lienzo haría que glisse recalculara las lentes en cada
+   frame (medido: 5 fps con 20 tarjetas). Se deja quieto y el vidrio respira. */
+.backdrop .bg-gradient,
+.backdrop .blob {
+  animation: none !important;
+}

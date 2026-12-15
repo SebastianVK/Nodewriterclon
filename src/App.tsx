@@ -16,6 +16,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './App.css';
+import './theme-glisse.css';
 import CardNode from './CardNode';
 import GroupNode from './GroupNode';
 import ThreadEdge, { PrototypeConnectionLine } from './ThreadEdge';
@@ -2932,7 +2933,7 @@ export default function App() {
   }, [theme, style]);
   return (
     <ReactFlowProvider>
-      <div className="backdrop" aria-hidden="true">
+      <div className="backdrop" aria-hidden="true" data-glisse-backdrop="">
         <svg className="liquid-filter" focusable="false">
           <filter id="liquid" x="-10%" y="-10%" width="120%" height="120%">
             <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="4" result="n" />
