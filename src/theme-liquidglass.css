@@ -1,0 +1,69 @@
+/* ============================================================
+   Tema Liquid Glass (rama feat/theme-liquidglass)
+
+   Sustituye el vidrio propio de la tarjeta por <GlassCard> del kit de
+   liquidglass.onemorethink.dev (motor WebGL2). Sólo lo necesario para probar
+   el lienzo y las tarjetas: el resto de la interfaz sigue con sus estilos.
+
+   El vidrio del kit vive en un canvas propio dentro de la tarjeta, así que
+   aquí sólo se apaga la superficie del tema viejo.
+   ============================================================ */
+
+.card-node.card-glass {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  padding: 0;
+  /* El canvas del vidrio y su sombra pintan dentro de la tarjeta. */
+  overflow: visible;
+  cursor: grab;
+}
+
+/* El brillo que seguía al cursor lo da ahora el propio vidrio. */
+.card-node.card-glass .card-shine {
+  display: none;
+}
+
+/* Resplandor inferior con el color de la tarjeta, como en el tema original.
+   Va en un pseudo-elemento porque el vidrio limpia el box-shadow del host. */
+.card-node.card-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.5;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--card-color) 55%, transparent),
+    transparent 60%
+  );
+}
+
+/* El contenido por encima del resplandor y del canvas del vidrio. */
+.card-node.card-glass .card-body {
+  position: relative;
+  z-index: 1;
+}
+
+/* Selección: anillo exterior, igual que en el resto de temas. */
+.card-node.card-glass.selected::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  z-index: 2;
+  border-radius: 16px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 5px var(--accent-pale);
+}
+
+/* El fondo animado haría que el vidrio repintara la página en cada frame. */
+.backdrop .bg-gradient,
+.backdrop .blob {
+  animation: none !important;
+}

@@ -16,6 +16,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './App.css';
+import './theme-liquidglass.css';
 import CardNode from './CardNode';
 import GroupNode from './GroupNode';
 import ThreadEdge, { PrototypeConnectionLine } from './ThreadEdge';

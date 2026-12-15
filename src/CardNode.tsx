@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Flag } from 'lucide-react';
+import { GlassCard } from '@/components/liquid-glass/glass-card';
 import type { Card, CodexEntry } from './types';
 import { CODEX_TYPES, cardTags, wordCount } from './types';
 import { cardText, findMentions } from './mentions';
@@ -53,8 +54,9 @@ function CardNodeComponent({ data, selected }: NodeProps) {
     ? CODEX_TYPES.find((t) => t.key === badgeType.type)?.label ?? badgeType.type
     : null;
   return (
-    <div
-      className={`card-node${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}${fresh ? ' fresh' : ''}`}
+    <GlassCard
+      live
+      className={`card-node card-glass${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}${fresh ? ' fresh' : ''}`}
       style={{ ['--card-color' as string]: card.color, ['--dx' as string]: `${dx}px`, ['--dy' as string]: `${dy}px` }}
       onPointerMove={(e) => {
         const el = e.currentTarget;
@@ -102,7 +104,7 @@ function CardNodeComponent({ data, selected }: NodeProps) {
         </div>
       </div>
       <EdgeHandles />
-    </div>
+    </GlassCard>
   );
 }
 
