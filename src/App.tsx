@@ -80,6 +80,7 @@ import {
   Redo2,
   RotateCcw,
   Search,
+  Settings,
   SquarePen,
   Trash,
   Undo2,
@@ -1581,6 +1582,131 @@ function HelpModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+/* ---------------- ajustes ---------------- */
+
+function SettingsModal({ onClose }: { onClose: () => void }) {
+  const theme = useStore((s) => s.theme);
+  const toggleTheme = useStore((s) => s.toggleTheme);
+  const mode = useStore((s) => s.mode);
+  const setMode = useStore((s) => s.setMode);
+  const linkStyle = useStore((s) => s.linkStyle);
+  const setLinkStyle = useStore((s) => s.setLinkStyle);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="modal settings-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2 id="settings-title">Ajustes</h2>
+          <button className="btn btn-icon" onClick={onClose} aria-label="Cerrar ajustes">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="modal-body settings-body">
+          <div className="settings-row">
+            <span className="field-label">Tema</span>
+            <div className="seg" role="group" aria-label="Tema">
+              <span className="seg-thumb" style={{ transform: `translateX(${theme === 'dark' ? 100 : 0}%)` }} />
+              <button
+                type="button"
+                className={theme === 'light' ? 'on' : ''}
+                aria-pressed={theme === 'light'}
+                onClick={() => theme === 'dark' && toggleTheme()}
+              >
+                Claro
+              </button>
+              <button
+                type="button"
+                className={theme === 'dark' ? 'on' : ''}
+                aria-pressed={theme === 'dark'}
+                onClick={() => theme === 'light' && toggleTheme()}
+              >
+                Oscuro
+              </button>
+            </div>
+          </div>
+          <div className="settings-row">
+            <span className="field-label">Modo</span>
+            <div className="seg" role="group" aria-label="Modo de interfaz">
+              <span
+                className="seg-thumb"
+                style={{ transform: `translateX(${mode === 'performance' ? 100 : 0}%)` }}
+              />
+              <button
+                type="button"
+                className={mode === 'glass' ? 'on' : ''}
+                aria-pressed={mode === 'glass'}
+                onClick={() => setMode('glass')}
+              >
+                Liquid glass
+              </button>
+              <button
+                type="button"
+                className={mode === 'performance' ? 'on' : ''}
+                aria-pressed={mode === 'performance'}
+                onClick={() => setMode('performance')}
+              >
+                Rendimiento
+              </button>
+            </div>
+          </div>
+          <p className="settings-hint">
+            Liquid glass usa el kit completo; Rendimiento usa el vidrio CSS ligero con fondo animado.
+          </p>
+          <div className="settings-row">
+            <span className="field-label">Hilos</span>
+            <div className="seg" role="group" aria-label="Estilo de hilos">
+              <span
+                className="seg-thumb"
+                style={{ transform: `translateX(${linkStyle === 'prototipo' ? 100 : 0}%)` }}
+              />
+              <button
+                type="button"
+                className={linkStyle === 'anclado' ? 'on' : ''}
+                aria-pressed={linkStyle === 'anclado'}
+                onClick={() => setLinkStyle('anclado')}
+              >
+                Anclado
+              </button>
+              <button
+                type="button"
+                className={linkStyle === 'prototipo' ? 'on' : ''}
+                aria-pressed={linkStyle === 'prototipo'}
+                onClick={() => setLinkStyle('prototipo')}
+              >
+                Prototipo
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-primary" onClick={onClose}>
+            Listo
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- tablero ---------------- */
 
 type CtxMenu =
@@ -1611,10 +1737,7 @@ function Board({ projectId }: { projectId: string }) {
   const ungroupAll = useStore((s) => s.ungroupAll);
   const theme = useStore((s) => s.theme);
   const toggleTheme = useStore((s) => s.toggleTheme);
-  const glass = useStore((s) => s.style);
-  const setGlass = useStore((s) => s.setStyle);
   const linkStyle = useStore((s) => s.linkStyle);
-  const setLinkStyle = useStore((s) => s.setLinkStyle);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const undo = useStore((s) => s.undo);
@@ -1644,6 +1767,7 @@ function Board({ projectId }: { projectId: string }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   const [activeTags, setActiveTags] = useState<string[]>([]);
@@ -2094,6 +2218,7 @@ function Board({ projectId }: { projectId: string }) {
         codexOpen ||
         trashOpen ||
         helpOpen ||
+        settingsOpen ||
         paletteOpen ||
         !!pendingEdgeDelete ||
         !!pendingCardDrop;
@@ -2159,6 +2284,7 @@ function Board({ projectId }: { projectId: string }) {
     codexOpen,
     trashOpen,
     helpOpen,
+    settingsOpen,
     paletteOpen,
     pendingEdgeDelete,
     pendingCardDrop,
@@ -2480,33 +2606,15 @@ function Board({ projectId }: { projectId: string }) {
             Oscuro
           </button>
         </div>
-        <div className="seg" role="group" aria-label="Estilo de superficie" title="Estilo de superficie">
-          <span className="seg-thumb" style={{ transform: `translateX(${glass === 'liquid' ? 100 : 0}%)` }} />
-          <button className={glass === 'normal' ? 'on' : ''} onClick={() => setGlass('normal')}>
-            Normal
-          </button>
-          <button className={glass === 'liquid' ? 'on' : ''} onClick={() => setGlass('liquid')}>
-            Liquid glass
-          </button>
-        </div>
-        <div className="seg-wrap">
-          <span className="seg-label">Hilos</span>
-          <div className="seg" role="group" aria-label="Estilo de hilos" title="Estilo de hilos">
-            <span className="seg-thumb" style={{ transform: `translateX(${linkStyle === 'prototipo' ? 100 : 0}%)` }} />
-            <button className={linkStyle === 'anclado' ? 'on' : ''} onClick={() => setLinkStyle('anclado')}>
-              Anclado
-            </button>
-            <button className={linkStyle === 'prototipo' ? 'on' : ''} onClick={() => setLinkStyle('prototipo')}>
-              Prototipo
-            </button>
-          </div>
-        </div>
         <button className="btn btn-icon" title="Papelera" onClick={() => setTrashOpen(true)}>
           <Trash size={18} />
           {trashedCount > 0 && <span className="badge">{trashedCount}</span>}
         </button>
         <button className="btn btn-icon" title="Ayuda" onClick={() => setHelpOpen(true)}>
           <CircleQuestionMark size={18} />
+        </button>
+        <button className="btn btn-icon" title="Ajustes" onClick={() => setSettingsOpen(true)}>
+          <Settings size={18} />
         </button>
       </div>
 
@@ -2874,6 +2982,7 @@ function Board({ projectId }: { projectId: string }) {
         />
       )}
       {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && (
         <SearchPalette
           onJump={jumpTo}
@@ -2925,11 +3034,11 @@ function Shell() {
 
 export default function App() {
   const theme = useStore((s) => s.theme);
-  const style = useStore((s) => s.style);
+  const mode = useStore((s) => s.mode);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.setAttribute('data-style', style);
-  }, [theme, style]);
+    document.documentElement.setAttribute('data-mode', mode);
+  }, [theme, mode]);
   return (
     <ReactFlowProvider>
       <div className="backdrop" aria-hidden="true">
@@ -2941,6 +3050,7 @@ export default function App() {
           </filter>
         </svg>
         <div className="bg-gradient" />
+        <div className="bg-radials" />
         <div className="blob blob-a" />
         <div className="blob blob-b" />
         <div className="blob blob-c" />

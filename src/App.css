@@ -42,6 +42,55 @@
   }
 }
 
+/* Modo Liquid glass: fondo estático de gradientes radiales (el snapshot del
+   kit no ve blobs con filter: blur). El fondo animado queda para Rendimiento. */
+.backdrop .bg-radials {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 55% at 8% 10%, color-mix(in srgb, var(--b1) 55%, transparent) 0%, transparent 72%),
+    radial-gradient(ellipse 55% 50% at 94% 90%, color-mix(in srgb, var(--b2) 50%, transparent) 0%, transparent 72%),
+    radial-gradient(ellipse 45% 45% at 55% 50%, color-mix(in srgb, var(--b3) 40%, transparent) 0%, transparent 72%),
+    linear-gradient(125deg, var(--bg1) 0%, var(--bg2) 48%, var(--bg3) 100%);
+}
+
+[data-mode='glass'] .backdrop .bg-gradient,
+[data-mode='glass'] .backdrop .blob {
+  display: none;
+}
+
+[data-mode='glass'] .backdrop .bg-radials {
+  display: block;
+}
+
+/* Modo glass: el vidrio lo aportan los componentes del kit (fases 3-5).
+   Las superficies antiguas quedan planas: sin blur propio ni animaciones
+   decorativas del tema ligero. */
+[data-mode='glass'] .btn,
+[data-mode='glass'] .input,
+[data-mode='glass'] .toolbar,
+[data-mode='glass'] .seg,
+[data-mode='glass'] .composer-inner,
+[data-mode='glass'] .card-node,
+[data-mode='glass'] .group-header,
+[data-mode='glass'] .ctx-menu,
+[data-mode='glass'] .modal-overlay,
+[data-mode='glass'] .modal,
+[data-mode='glass'] .palette,
+[data-mode='glass'] .project-row,
+[data-mode='glass'] .graph-overlay,
+[data-mode='glass'] .graph-topbar,
+[data-mode='glass'] .graph-panel {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-mode='glass'] .card-shine,
+[data-mode='glass'] .prism-border {
+  display: none;
+}
+
 .backdrop .blob {
   position: absolute;
   border-radius: 50%;
@@ -1247,6 +1296,39 @@ label.field-label {
   gap: 0.6rem;
   padding: 1rem 1.25rem;
   border-top: 1px solid var(--rule);
+}
+
+/* ============ ajustes (estructural; se viste con el kit en Fase 5) ============ */
+
+.settings-modal {
+  max-width: 460px;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.settings-row .field-label {
+  margin: 0;
+}
+
+.settings-row .seg {
+  flex: 0 1 250px;
+}
+
+.settings-hint {
+  margin: -0.35rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-faint);
 }
 
 /* ============ confirmación de borrado de conexiones ============ */

@@ -5,9 +5,10 @@
 
 ## 1. Estado actual
 
-- **Fase actual:** Fase 2 — Modos, tokens, fondo y Ajustes (pendiente de aprobación para arrancar).
-- **Última fase completada:** Fase 1 — Infraestructura del kit (kit completo instalado, build OK).
-- **Próxima fase:** Fase 2 — Modos, tokens, fondo y Ajustes.
+- **Fase actual:** Fase 3 — Tarjetas (pendiente de aprobación para arrancar).
+- **Última fase completada:** Fase 2 — Modos, tokens, fondo y Ajustes (verificado en navegador).
+- **Próxima fase:** Fase 3 — Tarjetas (GlassCard, glow, spawn con muelle JS).
+- **Estado de arranque:** `mode` por defecto `'performance'` (transición); en Fase 3 se invierte a `'glass'`.
 - **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
   - La rama `feat/theme-glisse` está descartada (37 fps medidos).
@@ -38,8 +39,8 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 |---|---|---|
 | 0 | Base (merge PR #6 + rama + build) | Completada |
 | 1 | Infraestructura del kit (Tailwind, alias, lg.css, kit completo) | Completada |
-| 2 | Modos, tokens, fondo y Ajustes | En curso (pendiente de arranque) |
-| 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | Pendiente |
+| 2 | Modos, tokens, fondo y Ajustes | Completada |
+| 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | En curso (pendiente de arranque) |
 | 4 | Toolbar y composer | Pendiente |
 | 5 | Diálogos, menús, paleta y paneles | Pendiente |
 | 6 | Limpieza (data-style, SVG #liquid, restos) | Pendiente |
@@ -76,6 +77,15 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 - Fondo: glass = gradientes radiales estáticos (sustituyen a los blobs con `filter: blur(90px)`) + retícula; performance = fondo animado actual.
 - Ajustes: botón/ engranaje que abre un diálogo (estructural; se viste con el kit en Fase 5) con Tema (Claro/Oscuro), Modo (Liquid glass / Rendimiento) e Hilos temporal (Anclado/Prototipo). Quitar el toggle Hilos de la toolbar.
 - **Salida:** se puede alternar modo/tema y se ve el fondo correcto; performance conserva el aspecto actual.
+- **Resultado (2026-12-18):** implementado y probado en navegador (dev server):
+  - `DisplayMode = 'glass' | 'performance'` en `src/store.ts`; `mode` arranca en `performance`; `setMode`; se persiste `mode` y el `style` viejo se descarta en `merge` (probado: con `style:'liquid'` guardado, arranca en `performance` y sin errores).
+  - `index.html` con `data-mode="performance"` inicial; `App` sincroniza `data-theme`/`data-mode`; `color-scheme` ahora es `light`/`dark` según `data-theme`.
+  - `index.css`: tokens de paneles planos bajo `[data-mode='glass']` (claro y oscuro) y `--g-*` neutralizados (degradado transparente, borde `--rule`, brillo transparente) para que las superficies antiguas no aporten vidrio en glass.
+  - Fondo: nueva capa `.bg-radials` (radiales estáticos con `--b1/--b2/--b3` + lineal `--bg1/2/3`) visible sólo en glass; en glass se ocultan `.bg-gradient` y los `.blob` animados. Rendimiento conserva el fondo animado actual.
+  - En glass se apaga `backdrop-filter` en superficies antiguas y se ocultan `.card-shine` y `.prism-border`. `card-node` en glass queda plano (transitorio hasta Fase 3).
+  - Toolbar: fuera el toggle "Normal / Liquid glass" y el bloque Hilos; nuevo botón engranaje **Ajustes** al final.
+  - `SettingsModal` estructural (clases `modal` actuales + `.settings-*`): Tema, Modo y Hilos temporal (Anclado/Prototipo) con `.seg`, hint, cierre con X/Listo/overlay/Escape; añadido a `modalOpen` para bloquear atajos.
+  - Verificado: performance oscuro idéntico; Ajustes abre y cambia tema y modo; glass claro/oscuro con fondo estático y superficies planas; `localStorage` guarda `mode` (sin `style`). Build OK: JS 724,90 kB (226,79 gzip), CSS 131,04 kB (22,61 gzip).
 
 ### Fase 3 — Tarjetas
 
@@ -136,6 +146,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 | 2026-12-18 | — | Plan creado; pendiente Fase 0 | — |
 | 2026-12-18 | 0 | PR #6 completado en `main` (faltaba `e7fb3bd`); rama `feat/theme-global-glass`; build web y Tauri OK | `c9b62bc` / `b999d7c` |
 | 2026-12-18 | 1 | Tailwind v4 + alias `@` + kit completo (38 archivos, UI SDK beta.13); build OK; parche `erasableSyntaxOnly` en `glass-wave-renderer.ts` | pendiente |
+| 2026-12-18 | 2 | `mode` glass/performance, tokens planos, fondo estático/animado, Ajustes estructural, toggles fuera de toolbar; verificado en navegador | pendiente |
 
 ## 6. Cómo retomar tras una interrupción
 

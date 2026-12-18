@@ -57,12 +57,14 @@ export function runHistoryBatch(fn: () => void): void {
 }
 
 export type LinkStyle = 'anclado' | 'prototipo';
+/** Modo visual de la app: kit Liquid glass o vidrio CSS ligero (Rendimiento). */
+export type DisplayMode = 'glass' | 'performance';
 
 interface StoryState {
   projects: Project[];
   currentId: string | null;
   theme: 'dark' | 'light';
-  style: 'normal' | 'liquid';
+  mode: DisplayMode;
   /** Dibujo de las aristas del tablero: anclado a handles o estilo prototipo. */
   linkStyle: LinkStyle;
   past: HistoryEntry[];
@@ -114,7 +116,7 @@ interface StoryState {
   restoreRevision: (cardId: string, revisionId: string) => void;
 
   toggleTheme: () => void;
-  setStyle: (style: 'normal' | 'liquid') => void;
+  setMode: (mode: DisplayMode) => void;
   setLinkStyle: (linkStyle: LinkStyle) => void;
 
   undo: () => void;
@@ -277,7 +279,9 @@ export const useStore = create<StoryState>()(
       projects: [],
       currentId: null,
       theme: 'dark',
-      style: 'normal',
+      // Transición (Fase 2): se arranca en Rendimiento hasta que las tarjetas
+      // y superficies del kit estén migradas; en Fase 3 pasa a 'glass'.
+      mode: 'performance',
       linkStyle: 'anclado',
       past: [],
       future: [],
@@ -646,7 +650,7 @@ export const useStore = create<StoryState>()(
 
       toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
 
-      setStyle: (style) => set({ style }),
+      setMode: (mode) => set({ mode }),
 
       setLinkStyle: (linkStyle) => set({ linkStyle }),
 
@@ -682,13 +686,16 @@ export const useStore = create<StoryState>()(
         projects: s.projects,
         currentId: s.currentId,
         theme: s.theme,
-        style: s.style,
+        mode: s.mode,
         linkStyle: s.linkStyle,
       }),
       merge: (persisted, current) => {
         const p = persisted as unknown as Record<string, unknown>;
         if (p && Array.isArray(p.projects)) {
-          return { ...current, ...(persisted as object) } as StoryState;
+          // `style` (Normal/Liquid) es del modelo viejo: se ignora y se quita.
+          const rest: Record<string, unknown> = { ...p };
+          delete rest.style;
+          return { ...current, ...rest } as StoryState;
         }
         // Migra formato v1 (proyecto único) al formato multiproyecto.
         if (p && Array.isArray(p.cards)) {

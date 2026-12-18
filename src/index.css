@@ -142,7 +142,7 @@
   --g-edge: rgba(255, 255, 255, 0.9);
   --g-hi: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.3);
   font-family: var(--font-ui);
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 [data-theme='dark'] {
@@ -176,6 +176,41 @@
   --g-fill: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
   --g-edge: rgba(255, 255, 255, 0.22);
   --g-hi: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  color-scheme: dark;
+}
+
+/* ===== modo Liquid glass: tokens de paneles planos =====
+   El vidrio lo aportan los componentes del kit (fases 3-5); los paneles que
+   no son del kit (laterales, Codex, papelera, proyectos, grafo) quedan planos
+   con colores sólidos. Los tokens --g-* se neutralizan para que las reglas
+   antiguas no añadan degradado ni brillo; el blur se apaga en App.css. */
+[data-mode='glass'] {
+  --paper: #f4f0ff;
+  --paper-dark: #eae4ff;
+  --paper-card: #ffffff;
+  --panel: #ffffff;
+  --card: #ffffff;
+  --rule: rgba(43, 35, 75, 0.14);
+  --line: rgba(43, 35, 75, 0.14);
+  --shadow: 0 8px 24px rgba(70, 50, 130, 0.1);
+  --shadow-lg: 0 18px 45px rgba(70, 50, 130, 0.16);
+  --grid-dot: rgba(43, 35, 75, 0.14);
+  --g-fill: linear-gradient(transparent, transparent);
+  --g-edge: var(--rule);
+  --g-hi: 0 0 0 0 transparent;
+}
+
+[data-mode='glass'][data-theme='dark'] {
+  --paper: #101119;
+  --paper-dark: #1c1d29;
+  --paper-card: #1a1b26;
+  --panel: #181924;
+  --card: #1a1b26;
+  --rule: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.1);
+  --shadow: 0 8px 24px rgba(8, 6, 25, 0.35);
+  --shadow-lg: 0 18px 50px rgba(8, 6, 25, 0.45);
+  --grid-dot: rgba(255, 255, 255, 0.1);
 }
 
 /* Liquid glass: refracción fuerte y rim light (estilo del prototipo) */
