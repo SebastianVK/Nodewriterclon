@@ -660,6 +660,42 @@ label.field-label {
   opacity: 0.25;
 }
 
+/* Tarjetas en glass: GlassCard del kit es la superficie. El host queda
+   transparente cuando el vidrio pinta (lo fuerza el kit); el glow inferior
+   con --card-color y el anillo de selección van como capas hijas. */
+.card-spawn {
+  width: 220px;
+}
+
+.card-glass {
+  overflow: visible;
+  border: 0;
+}
+
+.card-glass .card-body {
+  position: relative;
+  z-index: 2;
+}
+
+.card-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: var(--card-inset);
+}
+
+.card-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-pale);
+}
+
 /* resplandor que sigue al cursor (prototipo) */
 .card-shine {
   position: absolute;
@@ -737,8 +773,9 @@ label.field-label {
   background: rgba(60, 50, 90, 0.1);
 }
 
-/* tarjeta recién creada por el composer: vuela desde el composer y destella */
-.card-node.fresh {
+/* tarjeta recién creada por el composer: vuela desde el composer y destella
+   (sólo Rendimiento; en glass lo animan los muelles JS de CardNode) */
+[data-mode='performance'] .card-node.fresh {
   animation: sg-deal 0.85s cubic-bezier(0.16, 0.85, 0.25, 1.05), sg-glow 1.5s ease-out;
 }
 

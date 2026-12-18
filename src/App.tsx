@@ -8,7 +8,6 @@ import {
   useEdgesState,
   addEdge,
   useReactFlow,
-  useUpdateNodeInternals,
   ConnectionMode,
   type Connection as RFConnection,
   type Edge,
@@ -23,6 +22,7 @@ import ConfirmCardDropModal, { type CardDropAction } from './ConfirmCardDropModa
 import ConfirmDeleteConnectionsModal from './ConfirmDeleteConnectionsModal';
 import { IdeaComposer } from './IdeaComposer';
 import GraphView, { type GraphEndpoint } from './GraphView';
+import { getGlassEngine } from './components/liquid-glass/engine';
 import { currentProject, runHistoryBatch, useStore } from './store';
 import {
   CARD_COLORS,
@@ -1744,7 +1744,6 @@ function Board({ projectId }: { projectId: string }) {
   const redo = useStore((s) => s.redo);
 
   const { screenToFlowPosition, setCenter, getNodes, getIntersectingNodes } = useReactFlow();
-  const updateNodeInternals = useUpdateNodeInternals();
 
   const [nodes, setNodes, onNodesChange] = useNodesState(
     (project?.groups.map((g) =>
@@ -2313,40 +2312,22 @@ function Board({ projectId }: { projectId: string }) {
     addCardAt(pos.x, pos.y);
   }
 
-  /* Idea del composer: aparece justo encima del composer y halada hacia el
-     centro del lienzo; se elige la posición menos concurrida de un puñado de
-     candidatas muy próximas. */
+  /* Idea del composer: aparece justo encima del composer (sitio fijo, sin
+     sorteo). En Rendimiento el vuelo y el destello los hace sg-deal/sg-glow;
+     en glass los muelles JS del host en CardNode. */
   function createIdea(text: string, originScreen: { x: number; y: number }) {
     const origin = screenToFlowPosition(originScreen);
-    const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-    // Punto de partida: encima del composer, tirando 30% hacia el centro.
-    const base = {
-      x: origin.x + (center.x - origin.x) * 0.3,
-      y: origin.y - 220,
-    };
-    const busy = nodes
-      .filter((n) => n.type === 'card')
-      .map((n) => ({ x: n.position.x, y: n.position.y }));
-    let best = { x: base.x, y: base.y, score: -1 };
-    for (let i = 0; i < 12; i++) {
-      const x = base.x + (Math.random() - 0.5) * 340;
-      const y = base.y + (Math.random() - 0.5) * 150;
-      const score = busy.length
-        ? Math.min(...busy.map((c) => Math.hypot(c.x - x, c.y - y)))
-        : 999;
-      if (score > best.score) best = { x, y, score };
-    }
-    const card = addIdea(best.x, best.y, text);
+    const x = origin.x;
+    const y = origin.y - 220;
+    const card = addIdea(x, y, text);
     if (!card) return;
     const p = liveProject();
     if (!p) return;
     const node = toCardNode(card, p.groups, p.codex, isDimmed(card));
-    node.data = { ...node.data, fresh: true, dx: origin.x - best.x, dy: origin.y - best.y };
+    node.data = { ...node.data, fresh: true, dx: origin.x - x, dy: origin.y - y };
     setNodes((nds) => [...nds, node]);
-    /* La animación sg-deal transforma el nodo mientras xyflow mide los
-       handles: re-medimos al terminar para que las líneas no queden
-       desplazadas (antes solo se corregían al recargar). */
-    window.setTimeout(() => updateNodeInternals(card.id), 950);
+    /* La animación de entrada dura <1.5 s; los handles ya existen al montar,
+       así que no hace falta re-medir con updateNodeInternals. */
     window.setTimeout(() => {
       setNodes((nds) => nds.map((n) => (n.id === card.id ? { ...n, data: { ...n.data, fresh: false } } : n)));
     }, 1500);
@@ -3035,10 +3016,16 @@ function Shell() {
 export default function App() {
   const theme = useStore((s) => s.theme);
   const mode = useStore((s) => s.mode);
+  const setMode = useStore((s) => s.setMode);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.setAttribute('data-mode', mode);
   }, [theme, mode]);
+  /* Sin WebGL2 no hay kit: se cae a Rendimiento. getGlassEngine() devuelve el
+     motor compartido (un único contexto WebGL2) o null. */
+  useEffect(() => {
+    if (mode === 'glass' && !getGlassEngine()) setMode('performance');
+  }, [mode, setMode]);
   return (
     <ReactFlowProvider>
       <div className="backdrop" aria-hidden="true">

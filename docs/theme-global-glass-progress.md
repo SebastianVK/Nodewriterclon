@@ -5,10 +5,10 @@
 
 ## 1. Estado actual
 
-- **Fase actual:** Fase 3 — Tarjetas (pendiente de aprobación para arrancar).
-- **Última fase completada:** Fase 2 — Modos, tokens, fondo y Ajustes (verificado en navegador).
-- **Próxima fase:** Fase 3 — Tarjetas (GlassCard, glow, spawn con muelle JS).
-- **Estado de arranque:** `mode` por defecto `'performance'` (transición); en Fase 3 se invierte a `'glass'`.
+- **Fase actual:** Fase 4 — Toolbar y composer (pendiente de aprobación para arrancar).
+- **Última fase completada:** Fase 3 — Tarjetas (GlassCard, glow, anillo y spawn con muelles; verificado en navegador).
+- **Próxima fase:** Fase 4 — Toolbar y composer (GlassButton/GlassButtonGroup/GlassTabs y composer del kit).
+- **Estado de arranque:** `mode` por defecto `'glass'`; si no hay WebGL2 se cae a `'performance'`.
 - **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
   - La rama `feat/theme-glisse` está descartada (37 fps medidos).
@@ -40,8 +40,8 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 | 0 | Base (merge PR #6 + rama + build) | Completada |
 | 1 | Infraestructura del kit (Tailwind, alias, lg.css, kit completo) | Completada |
 | 2 | Modos, tokens, fondo y Ajustes | Completada |
-| 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | En curso (pendiente de arranque) |
-| 4 | Toolbar y composer | Pendiente |
+| 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | Completada |
+| 4 | Toolbar y composer | En curso (pendiente de arranque) |
 | 5 | Diálogos, menús, paleta y paneles | Pendiente |
 | 6 | Limpieza (data-style, SVG #liquid, restos) | Pendiente |
 | 7 | Bench y cierre del tema | Pendiente |
@@ -95,6 +95,13 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 - Spawn: `createIdea` coloca en x del composer sin sorteo; en glass animación con `stepSpring`/`SPRINGS` sobre `translate`/`scale`/opacidad del host (rAF que se detiene solo, respeta reduced-motion); en Rendimiento `sg-deal` + `sg-glow`. Eliminar el `updateNodeInternals` a 950 ms.
 - Invertir el default a `glass`. `live` desactivado.
 - **Salida:** tarjetas glass en claro/oscuro, arrastre y creación OK en ambos modos; build y prueba rápida de FPS con 6 tarjetas.
+- **Resultado (2026-12-18):** implementado y probado en navegador (dev server) con 6 tarjetas (Start + 5):
+  - `CardNode`: en glass la tarjeta es `GlassCard` clear (`live={false}`) dentro de `.card-spawn`; glow inferior con `--card-color` como capa hija `.card-glow` (`box-shadow: var(--card-inset)`); anillo de selección como capa hija `.card-ring` (borde accent 2 px + halo 3 px); host transparente/sin borde/sombra ni backdrop en cuanto el kit pinta (`[data-glass-ready]`), `overflow: visible` para el canvas/sombra del kit; `color-mix` del glow intacto. La tarjeta Start sigue siendo la píldora verde plana en ambos modos.
+  - Rendimiento conserva la rama original: `.card-node` con `selected`/`dimmed`/`fresh`, `.card-shine` y `onPointerMove` con `--mx/--my`; CSS `[data-mode='performance'] .card-node.fresh` con `sg-deal`/`sg-glow`; en glass no se renderiza `.card-shine` ni se añade `.fresh`.
+  - Spawn: `createIdea` fija `x = origin.x`, `y = origin.y - 220` (sin sorteo) y guarda `dx`/`dy`. En glass `CardNode` corre tres muelles por frame con `stepSpring`: `SPRINGS.slide` (posición 220→0, con pequeño rebote), `SPRINGS.press` (escala 0.45→1, rebote ~1.035), `SPRINGS.budIn` (opacidad 0→1) sobre `translate`/`scale`/`opacity` de `.card-spawn`; el rAF se detiene al asentar y limpia estilos; respeta `prefers-reduced-motion`. Corregido un cortocircuito inicial con `||` que sólo avanzaba un muelle por frame. Eliminados `useUpdateNodeInternals` y su timeout de 950 ms.
+  - Default invertido a `glass` en `src/store.ts` e `index.html`; `App` llama a `getGlassEngine()` al entrar en glass y cae a `performance` si devuelve null (sin WebGL2).
+  - Verificado: glass oscuro y claro con 5 hosts listos y 5 canvas; selección con anillo; spawn en glass con muestreo de estilos (translate 0px 220px→0, escala 0.45→1.035→1, opacidad 0→1, 33 frames a ~30 fps del navegador de pruebas; estimado ~0,6 s a 60 fps); Rendimiento con blur/`card-shine`/`sg-deal`+`sg-glow` y `--dx: 0px; --dy: 220px`; cambio glass↔performance en caliente; consola sin errores. Sin bench formal de FPS en exe (queda para Fase 7).
+  - Build OK: JS 838,70 kB (268,61 gzip; +113,8 kB por importar el motor del kit vía CardNode, aviso de chunk >500 kB), CSS 131,46 kB (22,69 gzip). Lint sin errores (sólo avisos del kit/App preexistentes).
 
 ### Fase 4 — Toolbar y composer
 
@@ -145,8 +152,9 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 |---|---|---|---|
 | 2026-12-18 | — | Plan creado; pendiente Fase 0 | — |
 | 2026-12-18 | 0 | PR #6 completado en `main` (faltaba `e7fb3bd`); rama `feat/theme-global-glass`; build web y Tauri OK | `c9b62bc` / `b999d7c` |
-| 2026-12-18 | 1 | Tailwind v4 + alias `@` + kit completo (38 archivos, UI SDK beta.13); build OK; parche `erasableSyntaxOnly` en `glass-wave-renderer.ts` | pendiente |
-| 2026-12-18 | 2 | `mode` glass/performance, tokens planos, fondo estático/animado, Ajustes estructural, toggles fuera de toolbar; verificado en navegador | pendiente |
+| 2026-12-18 | 1 | Tailwind v4 + alias `@` + kit completo (38 archivos, UI SDK beta.13); build OK; parche `erasableSyntaxOnly` en `glass-wave-renderer.ts` | `9b4dca0` |
+| 2026-12-18 | 2 | `mode` glass/performance, tokens planos, fondo estático/animado, Ajustes estructural, toggles fuera de toolbar; verificado en navegador | `041d279` |
+| 2026-12-18 | 3 | Tarjetas con `GlassCard` (glow y anillo como capas hijas), `card-shine`/`sg-deal` sólo en Rendimiento, spawn fijo con muelles JS, default `glass` y caída sin WebGL2; verificado en navegador | `1b04c60` |
 
 ## 6. Cómo retomar tras una interrupción
 

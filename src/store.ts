@@ -279,9 +279,8 @@ export const useStore = create<StoryState>()(
       projects: [],
       currentId: null,
       theme: 'dark',
-      // Transición (Fase 2): se arranca en Rendimiento hasta que las tarjetas
-      // y superficies del kit estén migradas; en Fase 3 pasa a 'glass'.
-      mode: 'performance',
+      // Por defecto Liquid glass; se cae a Rendimiento si no hay WebGL2.
+      mode: 'glass',
       linkStyle: 'anclado',
       past: [],
       future: [],
