@@ -5,14 +5,14 @@
 
 ## 1. Estado actual
 
-- **Fase actual:** ninguna iniciada. Pendiente de aprobación para arrancar la Fase 0.
-- **Última fase completada:** —
-- **Próxima fase:** Fase 0 — Base
-- **Rama de trabajo prevista:** `feat/theme-global-glass`, creada desde `main` tras mergear el PR #6.
+- **Fase actual:** Fase 1 — Infraestructura del kit (pendiente de aprobación para arrancar).
+- **Última fase completada:** Fase 0 — Base (`c9b62bc` en `main`, rama creada).
+- **Próxima fase:** Fase 1 — Infraestructura del kit.
+- **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
   - La rama `feat/theme-glisse` está descartada (37 fps medidos).
   - La rama `feat/glass-bench` tiene el bench y su informe; no se mergea.
-- **Base:** `main` = `146809b` (sin Tauri). `feat/tauri-migration` = `e7fb3bd` (PR #6, pendiente de merge).
+- **Base:** `main` = `c9b62bc` (PR #6 completo: Tauri + iconos/instaladores). `origin/main` = `c9b62bc`.
 - **Modo por defecto objetivo:** Liquid glass (kit completo). **Modo Rendimiento:** vidrio CSS “Normal” actual.
 - **Tema por defecto:** oscuro; variantes claro/oscuro con `data-theme` en `<html>`.
 
@@ -36,8 +36,8 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 
 | # | Fase | Estado |
 |---|---|---|
-| 0 | Base (merge PR #6 + rama + build) | Pendiente |
-| 1 | Infraestructura del kit (Tailwind, alias, lg.css, kit completo) | Pendiente |
+| 0 | Base (merge PR #6 + rama + build) | Completada |
+| 1 | Infraestructura del kit (Tailwind, alias, lg.css, kit completo) | En curso (pendiente de arranque) |
 | 2 | Modos, tokens, fondo y Ajustes | Pendiente |
 | 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | Pendiente |
 | 4 | Toolbar y composer | Pendiente |
@@ -55,6 +55,7 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 - `npm run build` y, si se puede, build Tauri.
 - **Salida:** `main` con Tauri; rama nueva; build OK.
 - Nota: `git push`/`git checkout` escriben a stderr y PowerShell devuelve exit code 1 aunque funcionen.
+- **Resultado (2026-12-18):** el PR #6 ya estaba mergeado en GitHub como `99829fb` pero sin `e7fb3bd` (iconos/instaladores); se completó con un merge local `c9b62bc` y se pusheó a `origin/main`. Rama `feat/theme-global-glass` rebasada sobre `c9b62bc`. `npm run build` OK (722 kB JS / 58,6 kB CSS) y `npx tauri build --no-bundle` OK (2m 14s). `src-tauri/Cargo.toml` revertido tras el build.
 
 ### Fase 1 — Infraestructura del kit
 
@@ -130,6 +131,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 | Fecha | Fase | Resultado | Commit |
 |---|---|---|---|
 | 2026-12-18 | — | Plan creado; pendiente Fase 0 | — |
+| 2026-12-18 | 0 | PR #6 completado en `main` (faltaba `e7fb3bd`); rama `feat/theme-global-glass`; build web y Tauri OK | `c9b62bc` / `b999d7c` |
 
 ## 6. Cómo retomar tras una interrupción
 
