@@ -1,0 +1,185 @@
+# Tema Liquid Glass global — plan por fases y progreso
+
+> Archivo de continuidad. Si se interrumpe la sesión, leer §1 (estado), §3 (fases) y §6 (cómo retomar).
+> Última actualización: 2026-12-18
+
+## 1. Estado actual
+
+- **Fase actual:** ninguna iniciada. Pendiente de aprobación para arrancar la Fase 0.
+- **Última fase completada:** —
+- **Próxima fase:** Fase 0 — Base
+- **Rama de trabajo prevista:** `feat/theme-global-glass`, creada desde `main` tras mergear el PR #6.
+  - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
+  - La rama `feat/theme-glisse` está descartada (37 fps medidos).
+  - La rama `feat/glass-bench` tiene el bench y su informe; no se mergea.
+- **Base:** `main` = `146809b` (sin Tauri). `feat/tauri-migration` = `e7fb3bd` (PR #6, pendiente de merge).
+- **Modo por defecto objetivo:** Liquid glass (kit completo). **Modo Rendimiento:** vidrio CSS “Normal” actual.
+- **Tema por defecto:** oscuro; variantes claro/oscuro con `data-theme` en `<html>`.
+
+## 2. Decisiones cerradas
+
+- **Base:** mergear PR #6 (`feat/tauri-migration`) en `main` y ramificar desde ahí. `gh` no está instalado: el merge se hace con git local y push a `origin/main` (o desde la web de GitHub).
+- **Estilo por defecto:** kit completo de https://liquidglass.onemorethink.dev (WebGL2 + UI SDK `@ui-sdk/core`, `@ui-sdk/react` `0.1.0-beta.13`) con variantes claro/oscuro.
+- **Modo Rendimiento:** reutiliza el vidrio CSS “Normal” actual (backdrop-filter, fondo animado, `card-shine`), acotado a `[data-mode='performance']`. No se borra: se convierte en el tema ligero.
+- **Selección de modo/tema:** en Ajustes (diálogo nuevo). La toolbar pierde el toggle “Normal / Liquid glass”. El estado viejo `style` se ignora y se arranca en `glass` cuando el tema esté completo (durante la transición se parte de `performance`).
+- **Fondo en modo glass:** gradientes radiales estáticos + retícula (el snapshot del kit no ve `filter: blur`). Fondo animado sólo en Rendimiento.
+- **Tarjetas:** `GlassCard`; se conservan el glow `--card-color` y el anillo de selección. Fuera `card-shine`/`--mx`/`--my` en glass.
+- **Composer “Atrapa una idea”:** sólo se reestiliza; la interacción actual se mantiene (hover, Enter, Shift+Enter, Escape, cierre diferido de 1 s, borrador).
+- **Spawn de tarjeta:** sitio fijo encima del composer (sin dispersión aleatoria). En glass: muelles JS del kit (`stepSpring`/`SPRINGS`) sobre `translate`/`scale`/opacidad. En Rendimiento: `sg-deal` + `sg-glow` actuales.
+- **Animaciones:** muelles JS también en los nodos; el resto de gestos usa las animaciones nativas del kit.
+- **Ajustes incluye Hilos:** en la fase del tema, fila temporal `Hilos` (Anclado / Prototipo) para no perder la preferencia al quitar el control de la toolbar. En la fase de conectores se sustituye por `Anclaje` (Flotante / Anclado) y `Trazado` (Curvo / Recto).
+- **Reglas del kit a respetar:** un solo contexto WebGL2; `live` prohibido (fondo estático en glass); el snapshot no ve filtros CSS, sombras, `::before/::after`, gradientes cónicos, máscaras, rotación ni otros canvas; vidrio en controles y paneles planos para layout; `GlassDialog` no es scroll box; importar por ruta (`@/components/liquid-glass/glass-dialog`, etc.), no por `index.ts`.
+
+## 3. Fases
+
+Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este archivo, se compila y se **espera aprobación** antes de pasar a la siguiente.
+
+| # | Fase | Estado |
+|---|---|---|
+| 0 | Base (merge PR #6 + rama + build) | Pendiente |
+| 1 | Infraestructura del kit (Tailwind, alias, lg.css, kit completo) | Pendiente |
+| 2 | Modos, tokens, fondo y Ajustes | Pendiente |
+| 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | Pendiente |
+| 4 | Toolbar y composer | Pendiente |
+| 5 | Diálogos, menús, paleta y paneles | Pendiente |
+| 6 | Limpieza (data-style, SVG #liquid, restos) | Pendiente |
+| 7 | Bench y cierre del tema | Pendiente |
+| 8 | Conectores (rama `feat/connectors`) | Pendiente |
+
+### Fase 0 — Base
+
+- Verificar árbol limpio (los untracked del usuario no se tocan: `.agents/skills/glisse/`, `Brainstorming Canvas.zip`, `bench-results.json`).
+- Merge local de `feat/tauri-migration` en `main` (merge commit, sin fast-forward); push a `origin/main`. Confirmar que el merge es limpio.
+- Crear `feat/theme-global-glass` desde `main`.
+- Commitear este documento.
+- `npm run build` y, si se puede, build Tauri.
+- **Salida:** `main` con Tauri; rama nueva; build OK.
+- Nota: `git push`/`git checkout` escriben a stderr y PowerShell devuelve exit code 1 aunque funcionen.
+
+### Fase 1 — Infraestructura del kit
+
+- Tailwind v4: `tailwindcss` + `@tailwindcss/vite`; alias `@` → `src` en `vite.config.ts` y `tsconfig.app.json`; `src/lg.css` (`tailwindcss/theme.css` + `utilities.css`, sin preflight, `@custom-variant dark` atado a `[data-theme='dark']`); `components.json`.
+- Instalar kit completo: `npx shadcn@4.24.1 add https://liquidglass.onemorethink.dev/r/liquid-glass.json` (añade deps `@ui-sdk/core@0.1.0-beta.13` y `@ui-sdk/react@0.1.0-beta.13`; puede crear `src/lib/utils.ts` y otros).
+- Revisar qué ficheros añade; importar siempre por ruta.
+- `npm run build`; comprobar peso del bundle. Sin cambio visual todavía.
+- **Salida:** build OK; app idéntica a `main`; kit disponible en `src/components/liquid-glass/`.
+
+### Fase 2 — Modos, tokens, fondo y Ajustes
+
+- Store: `theme` se queda; `mode: 'glass' | 'performance'` sustituye a `style`; durante la transición el valor inicial es `performance` (se invierte a `glass` en Fase 3). Ignorar `style` persistido. `setMode`.
+- `<html data-mode="...">`; acotar el CSS de vidrio actual a `[data-mode='performance']`. `color-scheme` atado a `data-theme` (hoy fijo `light dark`).
+- Tokens de color para paneles planos en ambos modos/temas.
+- Fondo: glass = gradientes radiales estáticos (sustituyen a los blobs con `filter: blur(90px)`) + retícula; performance = fondo animado actual.
+- Ajustes: botón/ engranaje que abre un diálogo (estructural; se viste con el kit en Fase 5) con Tema (Claro/Oscuro), Modo (Liquid glass / Rendimiento) e Hilos temporal (Anclado/Prototipo). Quitar el toggle Hilos de la toolbar.
+- **Salida:** se puede alternar modo/tema y se ve el fondo correcto; performance conserva el aspecto actual.
+
+### Fase 3 — Tarjetas
+
+- `CardNode` con `GlassCard` (clear) en modo glass; glow `--card-color` como overlay hijo; anillo de selección; sin `bg`/border/shadow/`backdrop-filter` propios en glass.
+- Handles t/r/b/l siguen siendo clicables (hijos del host; canvas `pointer-events: none`).
+- `card-shine` + `--mx/--my` sólo en Rendimiento.
+- Spawn: `createIdea` coloca en x del composer sin sorteo; en glass animación con `stepSpring`/`SPRINGS` sobre `translate`/`scale`/opacidad del host (rAF que se detiene solo, respeta reduced-motion); en Rendimiento `sg-deal` + `sg-glow`. Eliminar el `updateNodeInternals` a 950 ms.
+- Invertir el default a `glass`. `live` desactivado.
+- **Salida:** tarjetas glass en claro/oscuro, arrastre y creación OK en ambos modos; build y prueba rápida de FPS con 6 tarjetas.
+
+### Fase 4 — Toolbar y composer
+
+- Toolbar: `GlassButton`/`GlassButtonGroup` para acciones; Claro/Oscuro con `GlassTabs`; botón de Ajustes; sin control Hilos (vive en Ajustes).
+- Composer: misma interacción; superficie de vidrio del kit (pill expandible) con el tempo del kit; en Rendimiento se conserva el CSS actual (incluido `prism-border`).
+- **Salida:** todas las acciones de la toolbar funcionan; composer idéntico en comportamiento; build.
+
+### Fase 5 — Diálogos, menús, paleta y paneles
+
+- Confirmaciones (borrar conexiones, soltar tarjeta, descartar, etc.) con `GlassDialog` (modal/alert según corresponda; `createConfirm` donde aplique).
+- Editor de tarjeta, vista previa de export, ayuda, Codex, papelera, vista grafo: decidir `GlassDialog` vs panel plano según la guía; contenido largo con hijo `min-h-0 overflow-y-auto`; el panel no es scroll box.
+- Menú contextual con `GlassMenu`; paleta con `GlassDialog` + input del kit.
+- Página de proyectos, laterales y overlay de grafo: paneles planos con tokens.
+- Ajustes: vestir con el kit (`GlassTabs` para Tema, Modo e Hilos).
+- **Salida:** foco/teclado/Esc/click fuera/formularios correctos; build; prueba con 6 tarjetas.
+
+### Fase 6 — Limpieza
+
+- Borrar `[data-style='liquid']`, SVG `#liquid`/`.liquid-filter`, sección liquid de `App.css` (aprox. 2463–2566), `style`/`setStyle`/toggle viejo, `card-shine` en glass.
+- Asegurar que todo el CSS de Rendimiento queda acotado a `[data-mode='performance']` y sin reglas muertas.
+- No se trae `theme-liquidglass.css` ni nada de glisse.
+- Actualizar `docs/glass-bench-report.md` (está en `feat/glass-bench`) y el §9 del plan de migración si hace falta.
+- **Salida:** grep sin `data-style`, `#liquid` ni restos; build OK.
+
+### Fase 7 — Bench y cierre del tema
+
+- Compilar exe: `npx tauri build --no-bundle` (~1–1,5 min), revertir `src-tauri/Cargo.toml` (añade `features = []`), copiar `src-tauri/target/release/storygraph.exe` a `D:\SteamLibrary\apps git\storygraph-builds` (nombre nuevo, p. ej. `StoryGraph-liquid-glass.exe`).
+- Medir con CDP + clic real (ventana al frente): 6/20/60 tarjetas × reposo/arrastre × glass/performance × oscuro/claro. Arranque `frontend_ready`.
+- Criterios orientativos: 6 tarjetas ≥ 59/57 fps; 20 ≥ 58/55; 60 ≥ 55 (si no, documentar y recomendar Rendimiento); arranque ≤ ~750 ms; cero `live`; un solo contexto WebGL2.
+- Corregir lo que salga; actualizar informe con números medidos (no estimados).
+- **Salida:** informe final y exe de prueba.
+
+### Fase 8 — Conectores (rama nueva `feat/connectors`, después del tema)
+
+Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), `getSmoothStepPath`, fallback a curvo en conexiones hacia atrás, codo ajustable con `centerX`/`centerY` y `EdgeLabelRenderer`, Ajustes con Anclaje/Trazado, bench propio.
+
+## 4. Protocolo de trabajo por fase
+
+1. Implementar sólo la fase en curso.
+2. `npm run build` (y lint/tests si aplica).
+3. Actualizar §1 (estado) y §5 (bitácora) de este archivo.
+4. Commit de la fase (mensaje claro) y push si aplica.
+5. Resumen al usuario y **esperar aprobación** antes de la siguiente fase.
+
+## 5. Registro de avances (bitácora)
+
+| Fecha | Fase | Resultado | Commit |
+|---|---|---|---|
+| 2026-12-18 | — | Plan creado; pendiente Fase 0 | — |
+
+## 6. Cómo retomar tras una interrupción
+
+1. Leer §1 y §5; comprobar `git status --short` y `git branch --show-current`.
+2. Verificar que la rama sea la de la fase en curso; no tocar los untracked del usuario.
+3. Continuar desde la próxima fase pendiente (o terminar la marcada “En curso”).
+4. Si hay dudas de diseño, están en §2 y §9.
+
+## 7. Referencias del proyecto y entorno
+
+- Repo: `D:\SteamLibrary\apps git\nodewriter clon` (remoto `https://github.com/SebastianVK/Nodewriterclon.git`).
+- App: React 19 + `@xyflow/react` 12 + zustand 5 + Dexie; Vite 8; Tauri 2 (sin plugin npm de Tauri en `package.json`, sólo CLI en devDeps).
+- CSS actual: `src/index.css` (tokens `:root`, `[data-theme='dark']`, `[data-style='liquid']`, `color-scheme`), `src/App.css` (~48 KB; secciones por comentarios `/* ===== ... ===== */`; bloque liquid al final), `src/lg.css` (sólo en rama vieja; se rehace en Fase 1).
+- JSX clave: `src/App.tsx` (toolbar ~2460–2510, toggles Tema/Estilo/Hilos, backdrop + SVG `#liquid` ~2930–2945), `src/CardNode.tsx`, `src/IdeaComposer.tsx`, `src/ThreadEdge.tsx`, `src/store.ts` (`theme` 64, `style` 65, `linkStyle` 66, persist ~684), `src/types.ts` (`Connection` ~18).
+- Exes de prueba: `D:\SteamLibrary\apps git\storygraph-builds\`. Todos comparten `com.sebastianvk.storygraph` y perfil WebView2 → mismo localStorage; ejecutar de uno en uno. Abren con demo sembrada (START + “La llamada” + “El cruce”); para resetear: `localStorage.clear()` + reload.
+- Bench (temp): `D:\Usuarios\Hp\AppData\Local\Temp\opencode\` → `cdp-eval.mjs`, `drag-fps.mjs`, `ab-glass.mjs`, `expr-idle-fps.js`, `expr-nodes.js`, `expr-setup.js`, `expr-reset.js`, `click-point.ps1`, `focus-app.ps1`, `capture-existing.ps1`, `shot-window.ps1`.
+- La ventana debe estar al frente y el clic ser real; `Page.bringToFront` no basta (si no, WebView baja a 30 fps).
+- Equipo: i5-8265U, 1366×768 (área 1366×728), dpr 1, 60 Hz, WebView2 158, Rust 1.98, Node 22.23.
+- No tocar: `.agents/skills/glisse/`, `Brainstorming Canvas.zip`, `bench-results.json`.
+
+## 8. Línea base medida (referencia para el bench)
+
+- Arranque Tauri: `frontend_ready` ≈ 618 ms mediana; ventana 1366×768; MSI 3.20 MiB, NSIS 2.20 MiB.
+- 6 tarjetas (exe, ventana al frente, CDP rAF + clic real):
+  - Kit `GlassCard` (sin `live`, fondo animado apagado): 60,5 fps reposo; 60,4/59,6 fps arrastrando; 0 frames lentos.
+  - glisse: ~37 fps reposo/arrastre; descartado.
+- Bench sintético: `blur` 60 fps con 20 y 60 tarjetas; `liquid` (SVG) 60 fps con 20 y 37–53 con 60; glisse 5–10 fps con 20 y ~1,9 con 60.
+- `live` del kit: repintaba la página cada frame (~480 s de CPU del renderer); prohibido.
+- Pendiente de medir: estilo Rendimiento dentro del exe con fondo animado (la línea base de arriba es el bench sintético), y glass con 20/60 tarjetas.
+
+## 9. Especificación de conectores (Fase 8)
+
+- **Dos ejes:** `linkAnchor: 'anchored' | 'floating'` (actual anclado/prototipo) y `linkRoute: 'curved' | 'orthogonal'`. Sustituyen a `linkStyle`.
+- **Migración:** `anclado → anchored`, `prototipo → floating`; `route` por defecto `curved`. Default global: **Anclado + Curvo**.
+- **Combinaciones:** anclado+curvo = `BezierEdge` actual; flotante+curvo = Q del prototipo actual; anclado+recto = `getSmoothStepPath` con posiciones de handles guardados; flotante+recto = lado elegido hacia el otro nodo (eje dominante) y `getSmoothStepPath`.
+- **`getSmoothStepPath`** (de `@xyflow/system`): ya redondea los quiebres con `Q` (`borderRadius`, `offset`) y acepta `centerX`/`centerY` y `stepPosition` (por defecto 0.5). `centerX`/`centerY` sólo aplican con puertos opuestos (L↔R, T↔B).
+- **Hacia atrás:** si el destino queda detrás del lado de salida, esa arista cae a curvo. (Sólo puede pasar en anclado; en flotante el lado se elige mirando al destino.)
+- **Codo ajustable:** `Connection.elbow?: number` (offset en unidades de flujo respecto al centro por defecto; 0 para conexiones viejas). `toEdge`/`buildBoardEdges` lo pasan en `data` del `Edge`. Handle en el punto medio del segmento libre; sólo en recto, sin fallback y con puertos opuestos; visible en hover/selección. Implementación con `EdgeLabelRenderer`, captura de puntero, `stopPropagation`, estado local durante el arrastre y escritura en el store al soltar (una entrada de historial). No se muestra en L, mismo lado, lazo ni fallback.
+- **Preview de arrastre:** mismo router que la arista final; `PrototypeConnectionLine` pasa a cubrir ambos trazados.
+- **Resumen de grupo:** conserva el discontinuo; mismo router.
+- **UI:** Anclaje y Trazado en Ajustes (dos `GlassTabs`); sustituyen a la fila temporal Hilos. La toolbar no lleva control de hilos.
+- **Bench de la fase:** arrastre y creación con recto y con codo a 6/20/60 tarjetas, ambos modos; casos: tarjetas pegadas, grupos plegados, cápsula Start, zoom bajo, seleccionadas, resumen discontinuo. Coste esperado despreciable; sólo la arista arrastrada recalcula por frame.
+
+## 10. Riesgos y avisos
+
+- UI SDK está en beta (`0.1.0-beta.13`); API puede cambiar.
+- El snapshot del kit no ve blobs con `filter`, sombras, pseudo-elementos, gradientes cónicos ni otros canvas: el vidrio se apoya en el fondo reconstruido y no refracta otras tarjetas.
+- El kit completo + UI SDK puede afectar bundle/arranque; medir `frontend_ready` en Fase 7 y comparar con 618 ms.
+- 60 tarjetas con `GlassCard` + muelles JS es el escenario no medido; el bench decide si ajustar `tint`/`blur` o recomendar Rendimiento.
+- `GlassDialog` no es un contenedor scrolleable: el scroll va en un hijo (`min-h-0 overflow-y-auto`).
+- Los exes comparten localStorage: probar de uno en uno.
+- `tauri build` reescribe `src-tauri/Cargo.toml` (`features = []`): revertir antes de commitear.
+- En `prefers-reduced-motion`, los muelles y transiciones deben quedar quietos (el kit ya lo hace en sus componentes; los muelles JS de nodos deben respetarlo).
