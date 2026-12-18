@@ -5,9 +5,9 @@
 
 ## 1. Estado actual
 
-- **Fase actual:** Fase 1 — Infraestructura del kit (pendiente de aprobación para arrancar).
-- **Última fase completada:** Fase 0 — Base (`c9b62bc` en `main`, rama creada).
-- **Próxima fase:** Fase 1 — Infraestructura del kit.
+- **Fase actual:** Fase 2 — Modos, tokens, fondo y Ajustes (pendiente de aprobación para arrancar).
+- **Última fase completada:** Fase 1 — Infraestructura del kit (kit completo instalado, build OK).
+- **Próxima fase:** Fase 2 — Modos, tokens, fondo y Ajustes.
 - **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
   - La rama `feat/theme-glisse` está descartada (37 fps medidos).
@@ -37,8 +37,8 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 | # | Fase | Estado |
 |---|---|---|
 | 0 | Base (merge PR #6 + rama + build) | Completada |
-| 1 | Infraestructura del kit (Tailwind, alias, lg.css, kit completo) | En curso (pendiente de arranque) |
-| 2 | Modos, tokens, fondo y Ajustes | Pendiente |
+| 1 | Infraestructura del kit (Tailwind, alias, lg.css, kit completo) | Completada |
+| 2 | Modos, tokens, fondo y Ajustes | En curso (pendiente de arranque) |
 | 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | Pendiente |
 | 4 | Toolbar y composer | Pendiente |
 | 5 | Diálogos, menús, paleta y paneles | Pendiente |
@@ -64,6 +64,9 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 - Revisar qué ficheros añade; importar siempre por ruta.
 - `npm run build`; comprobar peso del bundle. Sin cambio visual todavía.
 - **Salida:** build OK; app idéntica a `main`; kit disponible en `src/components/liquid-glass/`.
+- **Resultado (2026-12-18):** instalados 38 archivos del kit y `@ui-sdk/core`/`@ui-sdk/react` `0.1.0-beta.13`. Build OK: JS 722,28 kB (226,16 gzip), CSS 129,01 kB (22,22 gzip; +70 kB por las utilidades de Tailwind del kit). Sin cambio visual: ningún componente del kit se renderiza aún.
+  - **Parche mínimo necesario:** `src/components/liquid-glass/glass-wave-renderer.ts` usaba una parameter property (`constructor(private canvas: …)`), prohibida por `erasableSyntaxOnly`; se convirtió en campo + asignación explícita. Es el único cambio al código del registro.
+  - No se creó `src/lib/utils.ts` (el kit no lo usa); los imports son `@ui-sdk/react/*` y rutas relativas.
 
 ### Fase 2 — Modos, tokens, fondo y Ajustes
 
@@ -132,6 +135,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 |---|---|---|---|
 | 2026-12-18 | — | Plan creado; pendiente Fase 0 | — |
 | 2026-12-18 | 0 | PR #6 completado en `main` (faltaba `e7fb3bd`); rama `feat/theme-global-glass`; build web y Tauri OK | `c9b62bc` / `b999d7c` |
+| 2026-12-18 | 1 | Tailwind v4 + alias `@` + kit completo (38 archivos, UI SDK beta.13); build OK; parche `erasableSyntaxOnly` en `glass-wave-renderer.ts` | pendiente |
 
 ## 6. Cómo retomar tras una interrupción
 

@@ -1,0 +1,9 @@
+/* Tailwind para los componentes de liquid glass.
+   Se importan sólo tema y utilidades: el preflight de Tailwind resetearía
+   estilos que la app ya tiene. */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* La app cambia de tema con data-theme en <html>, no con prefers-color-scheme:
+   así las clases `dark:` del componente siguen al tema de la app. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
