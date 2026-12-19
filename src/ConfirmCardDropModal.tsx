@@ -1,4 +1,13 @@
 import { useEffect, useRef } from 'react';
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from './components/liquid-glass/glass-dialog';
+import { useStore } from './store';
 
 export type CardDropAction =
   | {
@@ -29,6 +38,7 @@ export default function ConfirmCardDropModal({
   onConfirm: () => void;
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const mode = useStore((s) => s.mode);
 
   useEffect(() => {
     cancelRef.current?.focus();
@@ -45,6 +55,65 @@ export default function ConfirmCardDropModal({
   }, [onCancel]);
 
   const title = action.kind === 'insert' ? 'Insertar en la conexión' : 'Crear conexión';
+  const intro =
+    action.kind === 'insert'
+      ? 'La tarjeta se insertará entre estas dos tarjetas:'
+      : 'Se creará una conexión directa entre estas tarjetas:';
+
+  if (mode === 'glass') {
+    return (
+      <GlassDialog
+        alert
+        open
+        onOpenChange={(open) => {
+          if (!open) onCancel();
+        }}
+      >
+        <GlassDialogContent className="glass-dialog-pane">
+          <GlassDialogTitle>{title}</GlassDialogTitle>
+          <GlassDialogDescription>{intro}</GlassDialogDescription>
+          <div className="drop-chain">
+            {action.kind === 'insert' ? (
+              <>
+                <span className="conn-name" title={action.sourceName}>
+                  {action.sourceName}
+                </span>
+                <span className="conn-arrow">→</span>
+                <span className="drop-chain-card" title={action.cardName}>
+                  {action.cardName}
+                </span>
+                <span className="conn-arrow">→</span>
+                <span className="conn-name" title={action.targetName}>
+                  {action.targetName}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="conn-name" title={action.otherName}>
+                  {action.otherName}
+                </span>
+                <span className="conn-arrow">→</span>
+                <span className="drop-chain-card" title={action.cardName}>
+                  {action.cardName}
+                </span>
+              </>
+            )}
+          </div>
+          <p className="muted glass-dialog-note">
+            {action.kind === 'insert'
+              ? 'La conexión actual se dividirá en dos. Podrás deshacerlo con Ctrl+Z.'
+              : 'Podrás deshacerlo con Ctrl+Z.'}
+          </p>
+          <GlassDialogFooter>
+            <GlassDialogClose variant="quiet">Cancelar</GlassDialogClose>
+            <GlassDialogClose variant="solid" onClick={onConfirm}>
+              {action.kind === 'insert' ? 'Insertar' : 'Conectar'}
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+    );
+  }
 
   return (
     <div
