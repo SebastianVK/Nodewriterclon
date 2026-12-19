@@ -5,9 +5,9 @@
 
 ## 1. Estado actual
 
-- **Fase actual:** Fase 6 — Limpieza (pendiente de aprobación para arrancar).
-- **Última fase completada:** Fase 5 — Diálogos, menús, paleta y paneles (GlassDialog/GlassMenu/GlassTabs, `src/glass-dialogs.tsx`, paneles planos; verificado en navegador en ambos modos y temas).
-- **Próxima fase:** Fase 6 — Limpieza (borrar `data-style`, SVG `#liquid`, secciones liquid y CSS muerto).
+- **Fase actual:** Fase 7 — Bench y cierre del tema (pendiente de aprobación para arrancar).
+- **Última fase completada:** Fase 6 — Limpieza (fuera `[data-style='liquid']`, SVG `#liquid`/`.liquid-filter` y sección liquid; `prism-border`/`card-shine` sólo en Rendimiento; CSS muerto; verificado en navegador y build OK).
+- **Próxima fase:** Fase 7 — Bench y cierre del tema (compilar exe, medir 6/20/60 tarjetas y arranque, informe).
 - **Estado de arranque:** `mode` por defecto `'glass'`; si no hay WebGL2 se cae a `'performance'`.
 - **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
@@ -43,7 +43,7 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 | 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | Completada |
 | 4 | Toolbar y composer | Completada |
 | 5 | Diálogos, menús, paleta y paneles | Completada |
-| 6 | Limpieza (data-style, SVG #liquid, restos) | Pendiente |
+| 6 | Limpieza (data-style, SVG #liquid, restos) | Completada |
 | 7 | Bench y cierre del tema | Pendiente |
 | 8 | Conectores (rama `feat/connectors`) | Pendiente |
 
@@ -138,6 +138,13 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 - No se trae `theme-liquidglass.css` ni nada de glisse.
 - Actualizar `docs/glass-bench-report.md` (está en `feat/glass-bench`) y el §9 del plan de migración si hace falta.
 - **Salida:** grep sin `data-style`, `#liquid` ni restos; build OK.
+- **Resultado (2026-12-18):**
+  - Eliminados `[data-style='liquid']` de `src/index.css`, el `<svg className="liquid-filter">`/`<filter id="liquid">` de `src/App.tsx` y toda la sección liquid (`.liquid-filter`, `[data-style='liquid']`, rim light, radios, `prism-border` roto) de `src/App.css`.
+  - `src/IdeaComposer.tsx`: `prism-border` sólo se renderiza en Rendimiento (`{!glass && ...}`); en glass no se monta. `CardNode` ya sólo montaba `card-shine` en Rendimiento. Se elimina la regla `[data-mode='glass'] .card-shine, .prism-border { display: none }`, que ya no tapaba nada.
+  - CSS muerto fuera: `.seg-wrap`, `.seg-label` y el selector `.codex-entry-dot`; formato de `.card-type`. `style`/`setStyle` ya no existen en el store (sólo queda el descarte de `style` persistido viejo en `merge`). `data-style`, `#liquid` y `liquid-filter` no aparecen en `src/` ni en `index.html`.
+  - Rendimiento conserva su CSS como base y en glass todo efecto de vidrio/animación queda neutralizado o ni se renderiza (fondo estático `bg-radials`, `backdrop-filter: none` en superficies viejas, sin `card-shine`/`prism-border`, `sg-deal`/`sg-glow` sólo bajo `[data-mode='performance']`); el vidrio del kit vive en componentes y ajustes `[data-mode='glass']`/`[data-glass-host]`. `docs/glass-bench-report.md` no existe en esta rama (está en `feat/glass-bench`); se actualiza en Fase 7.
+  - Verificado en navegador (dev, 812×582): glass oscuro con demo (`data-style` ausente, 0 `.prism-border`, 0 `.card-shine`, 0 `.liquid-filter`/`#liquid`, 9 hosts del kit y 9 canvas, composer activo con `GlassLayer` y sin `prism-border`); cambio a Rendimiento desde Ajustes (1 `prism-border` visible, 2 `card-shine`, `backdrop-filter: blur(24px) saturate(1.7)` en toolbar, 0 canvas) y vuelta a glass; consola sin errores (sólo warning de atribución de React Flow). `localStorage.clear()` + reload al final (glass oscuro, demo). Servidor dev detenido.
+  - Build OK: JS 1.078,71 kB (351,46 gzip), CSS 134,66 kB (23,08 gzip). Lint sin errores (sólo avisos preexistentes del kit/App).
 
 ### Fase 7 — Bench y cierre del tema
 
@@ -170,6 +177,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 | 2026-12-18 | 3 | Tarjetas con `GlassCard` (glow y anillo como capas hijas), `card-shine`/`sg-deal` sólo en Rendimiento, spawn fijo con muelles JS, default `glass` y caída sin WebGL2; verificado en navegador | `4297ad5` |
 | 2026-12-18 | 4 | Toolbar con `GlassButtonGroup`/`GlassTabs`, composer con `GlassLayer` en glass y CSS original en Rendimiento; acciones y cambio de modo verificados en navegador | `8fe61ea` |
 | 2026-12-18 | 5 | Diálogos (`GlassDialog`/`GlassModal`/`glass-dialogs.tsx`), menú contextual con `GlassMenu`, paleta con `GlassInput`, Ajustes con `GlassTabs` y paneles planos; ramas Rendimiento y diálogos nativos intactos; verificado en navegador en ambos modos y temas | `1d0000f` |
+| 2026-12-18 | 6 | Limpieza: fuera `[data-style='liquid']`, SVG `#liquid`/`.liquid-filter` y sección liquid de `App.css`; `prism-border` condicional y `card-shine` sólo Rendimiento; CSS muerto y referencias §7 al día; verificado en navegador (ambos modos) y build OK | `ade5589` |
 
 ## 6. Cómo retomar tras una interrupción
 
@@ -182,8 +190,8 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 
 - Repo: `D:\SteamLibrary\apps git\nodewriter clon` (remoto `https://github.com/SebastianVK/Nodewriterclon.git`).
 - App: React 19 + `@xyflow/react` 12 + zustand 5 + Dexie; Vite 8; Tauri 2 (sin plugin npm de Tauri en `package.json`, sólo CLI en devDeps).
-- CSS actual: `src/index.css` (tokens `:root`, `[data-theme='dark']`, `[data-style='liquid']`, `color-scheme`), `src/App.css` (~48 KB; secciones por comentarios `/* ===== ... ===== */`; bloque liquid al final), `src/lg.css` (sólo en rama vieja; se rehace en Fase 1).
-- JSX clave: `src/App.tsx` (toolbar ~2460–2510, toggles Tema/Estilo/Hilos, backdrop + SVG `#liquid` ~2930–2945), `src/CardNode.tsx`, `src/IdeaComposer.tsx`, `src/ThreadEdge.tsx`, `src/store.ts` (`theme` 64, `style` 65, `linkStyle` 66, persist ~684), `src/types.ts` (`Connection` ~18).
+- CSS: `src/index.css` (tokens `:root`, `[data-theme='dark']`, `[data-mode='glass']` planos y `color-scheme`), `src/App.css` (base de Rendimiento + overrides/ajustes `[data-mode='glass']` al final), `src/lg.css` (Tailwind del kit, importado en `main.tsx`).
+- JSX clave: `src/App.tsx` (toolbar ~3050, `SettingsModal` ~1869, backdrop ~3533), `src/CardNode.tsx`, `src/GroupNode.tsx`, `src/IdeaComposer.tsx`, `src/ThreadEdge.tsx`, `src/glass-dialogs.tsx`, `src/store.ts` (`theme`, `mode`, `linkStyle`; persist con descarte de `style` viejo), `src/types.ts` (`Connection` ~18).
 - Exes de prueba: `D:\SteamLibrary\apps git\storygraph-builds\`. Todos comparten `com.sebastianvk.storygraph` y perfil WebView2 → mismo localStorage; ejecutar de uno en uno. Abren con demo sembrada (START + “La llamada” + “El cruce”); para resetear: `localStorage.clear()` + reload.
 - Bench (temp): `D:\Usuarios\Hp\AppData\Local\Temp\opencode\` → `cdp-eval.mjs`, `drag-fps.mjs`, `ab-glass.mjs`, `expr-idle-fps.js`, `expr-nodes.js`, `expr-setup.js`, `expr-reset.js`, `click-point.ps1`, `focus-app.ps1`, `capture-existing.ps1`, `shot-window.ps1`.
 - La ventana debe estar al frente y el clic ser real; `Page.bringToFront` no basta (si no, WebView baja a 30 fps).
