@@ -162,7 +162,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 | 2026-12-18 | 1 | Tailwind v4 + alias `@` + kit completo (38 archivos, UI SDK beta.13); build OK; parche `erasableSyntaxOnly` en `glass-wave-renderer.ts` | `9b4dca0` |
 | 2026-12-18 | 2 | `mode` glass/performance, tokens planos, fondo estático/animado, Ajustes estructural, toggles fuera de toolbar; verificado en navegador | `041d279` |
 | 2026-12-18 | 3 | Tarjetas con `GlassCard` (glow y anillo como capas hijas), `card-shine`/`sg-deal` sólo en Rendimiento, spawn fijo con muelles JS, default `glass` y caída sin WebGL2; verificado en navegador | `4297ad5` |
-| 2026-12-18 | 4 | Toolbar con `GlassButtonGroup`/`GlassTabs`, composer con `GlassLayer` en glass y CSS original en Rendimiento; acciones y cambio de modo verificados en navegador | pendiente |
+| 2026-12-18 | 4 | Toolbar con `GlassButtonGroup`/`GlassTabs`, composer con `GlassLayer` en glass y CSS original en Rendimiento; acciones y cambio de modo verificados en navegador | `8fe61ea` |
 
 ## 6. Cómo retomar tras una interrupción
 
