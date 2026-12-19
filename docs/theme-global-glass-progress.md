@@ -5,9 +5,9 @@
 
 ## 1. Estado actual
 
-- **Fase actual:** Fase 5 — Diálogos, menús, paleta y paneles (pendiente de aprobación para arrancar).
-- **Última fase completada:** Fase 4 — Toolbar y composer (GlassButtonGroup/GlassTabs y composer con GlassLayer; verificado en navegador).
-- **Próxima fase:** Fase 5 — Diálogos, menús, paleta y paneles (GlassDialog/GlassMenu, paneles planos y Ajustes con GlassTabs).
+- **Fase actual:** Fase 6 — Limpieza (pendiente de aprobación para arrancar).
+- **Última fase completada:** Fase 5 — Diálogos, menús, paleta y paneles (GlassDialog/GlassMenu/GlassTabs, `src/glass-dialogs.tsx`, paneles planos; verificado en navegador en ambos modos y temas).
+- **Próxima fase:** Fase 6 — Limpieza (borrar `data-style`, SVG `#liquid`, secciones liquid y CSS muerto).
 - **Estado de arranque:** `mode` por defecto `'glass'`; si no hay WebGL2 se cae a `'performance'`.
 - **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
@@ -42,7 +42,7 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 | 2 | Modos, tokens, fondo y Ajustes | Completada |
 | 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | Completada |
 | 4 | Toolbar y composer | Completada |
-| 5 | Diálogos, menús, paleta y paneles | En curso (pendiente de arranque) |
+| 5 | Diálogos, menús, paleta y paneles | Completada |
 | 6 | Limpieza (data-style, SVG #liquid, restos) | Pendiente |
 | 7 | Bench y cierre del tema | Pendiente |
 | 8 | Conectores (rama `feat/connectors`) | Pendiente |
@@ -124,6 +124,12 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 - Página de proyectos, laterales y overlay de grafo: paneles planos con tokens.
 - Ajustes: vestir con el kit (`GlassTabs` para Tema, Modo e Hilos).
 - **Salida:** foco/teclado/Esc/click fuera/formularios correctos; build; prueba con 6 tarjetas.
+- **Resultado (2026-12-18):** implementado y verificado en navegador (dev, 812×582, glass oscuro/claro y Rendimiento):
+  - `src/glass-dialogs.tsx` (nuevo): host imperativo `GlassDialogs` con store a nivel de módulo (`publish`/`useSyncExternalStore`), montado en `App` junto a `<Shell />`. `confirmAction({title,description,plain,confirmLabel,cancelLabel,onConfirm})` y `promptAction({title,label,initialValue,placeholder,confirmLabel,plain,onSubmit})`: en glass publican el pendiente y montan `ConfirmDialog` (`GlassDialog alert`, `GlassDialogClose` quiet/solid) o `PromptDialog` (`GlassInput` + acciones); fuera de glass llaman síncronamente a `window.confirm(options.plain ?? options.title)` / `window.prompt(options.plain ?? options.title, options.initialValue)`. `GlassModal` envuelve `GlassDialog` + `GlassDialogContent` (`.glass-dialog-pane`) con cabecera `.glass-dialog-head`, cuerpo `.glass-dialog-body` (scrolleable en hijo, nunca el panel) y `.glass-dialog-actions`; cierre con X/overlay/Escape.
+  - Migrados en glass (rama Rendimiento con el JSX/CSS original intacto): `ConfirmCardDropModal`, `ConfirmDeleteConnectionsModal`, `ProjectsPage` (confirmar borrado y diálogo `glass-dialog-structured` de importar JSON/ZIP), `CardEditor` (layout extraído a variables para no duplicarlo; focus mode de pantalla completa; `promptAction` para URL de imagen), `RevisionsModal`, `CodexModal`, `TrashPanel`, `SearchPalette` (`GlassInput` con `autoFocus`/clear), `ExportModal` (`GlassTabs`), `HelpModal`, `SettingsModal` (`GlassTabs` Tema/Modo/Hilos) y menú contextual de `Board`: `GlassMenu` controlado (`open={ctx !== null}`), `GlassMenuTrigger` invisible `.ctx-glass-anchor` de 4×4 px posicionado en `(ctx.x, ctx.y)`, `GlassMenuItem`/`GlassMenuSeparator`; `promptAction` al renombrar grupo y `confirmAction` al eliminarlo. Paneles planos con tokens (GraphView, ProjectsPage, laterales).
+  - Ajustes de integración: `.ctx-glass-anchor` con caja 4×4 px (el motor `measure()` del kit rechaza triggers < 2 px y no pinta el vidrio); en `App.css` `[data-mode='glass'] .outline-none:focus-visible { outline: none; }` y `[data-mode='glass'] [data-slot='input'] { border: 0; background: transparent; }` (sin preflight de Tailwind, el outline global de `index.css` y el borde nativo del input del kit se colaban); el trigger cerrado usa `inert` en lugar de `aria-hidden` para que el retorno de foco del menú no dispare el aviso de foco oculto.
+  - Verificado en glass oscuro y claro: Ajustes (tabs, radios, cierre con Listo/Escape/X/overlay), Ayuda (scroll), Codex (layout fijo, scroll, alerta glass al eliminar), Papelera (vacía con "Vaciar" deshabilitado, restaurar, borrar para siempre con alerta Cancelar/Borrar, vaciar con alerta de 2 elementos), Exportar (pestañas Vista previa/Secuencia/Exportar), Paleta (Ctrl+K, autofocus, filtro, tags, limpiar, Enter salta a la tarjeta y cierra, Escape), menú contextual de tarjeta/grupo/arista (avatar y swatches, color aplicado, Eliminar conexión con alerta glass, renombrar grupo con `PromptDialog`, eliminar grupo con alerta), cierre por Escape y por clic fuera, editor de tarjeta (layout, scroll, modo concentración, Ctrl+Enter guarda, URL de imagen con `PromptDialog`), Revisiones (alerta de restaurar), Proyectos (crear, renombrar en línea, eliminar con alerta glass, importar JSON con diálogo glass y proyecto creado), Grafo (panel plano). Cambio en caliente glass↔Rendimiento: en Rendimiento vuelven `.modal`/`.modal-overlay`/`.ctx-menu`/`.seg`/`.palette-input` originales y `confirmAction`/`promptAction` abren los diálogos nativos (`window.confirm` en Codex y `window.prompt` de URL de imagen comprobados); en glass, 23 hosts del kit y sin restos de markup viejo. Consola sin errores (sólo el warning de atribución de React Flow; un error d3-drag observado fue de un `MouseEvent` sintético de la prueba sin `view`, no de la app). Estado del navegador de pruebas restaurado a `localStorage.clear()` + reload (glass oscuro, demo).
+  - Build OK: JS 1.079,16 kB (351,65 gzip; +161,8 kB por los componentes del kit de diálogos/menús/inputs), CSS 137,63 kB (23,59 gzip). Lint sin errores (avisos preexistentes del kit/App y `only-export-components` en `glass-dialogs.tsx`).
 
 ### Fase 6 — Limpieza
 
@@ -163,6 +169,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 | 2026-12-18 | 2 | `mode` glass/performance, tokens planos, fondo estático/animado, Ajustes estructural, toggles fuera de toolbar; verificado en navegador | `041d279` |
 | 2026-12-18 | 3 | Tarjetas con `GlassCard` (glow y anillo como capas hijas), `card-shine`/`sg-deal` sólo en Rendimiento, spawn fijo con muelles JS, default `glass` y caída sin WebGL2; verificado en navegador | `4297ad5` |
 | 2026-12-18 | 4 | Toolbar con `GlassButtonGroup`/`GlassTabs`, composer con `GlassLayer` en glass y CSS original en Rendimiento; acciones y cambio de modo verificados en navegador | `8fe61ea` |
+| 2026-12-18 | 5 | Diálogos (`GlassDialog`/`GlassModal`/`glass-dialogs.tsx`), menú contextual con `GlassMenu`, paleta con `GlassInput`, Ajustes con `GlassTabs` y paneles planos; ramas Rendimiento y diálogos nativos intactos; verificado en navegador en ambos modos y temas | `1d0000f` |
 
 ## 6. Cómo retomar tras una interrupción
 
