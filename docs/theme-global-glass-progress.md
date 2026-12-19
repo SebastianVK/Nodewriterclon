@@ -5,9 +5,9 @@
 
 ## 1. Estado actual
 
-- **Fase actual:** Fase 4 — Toolbar y composer (pendiente de aprobación para arrancar).
-- **Última fase completada:** Fase 3 — Tarjetas (GlassCard, glow, anillo y spawn con muelles; verificado en navegador).
-- **Próxima fase:** Fase 4 — Toolbar y composer (GlassButton/GlassButtonGroup/GlassTabs y composer del kit).
+- **Fase actual:** Fase 5 — Diálogos, menús, paleta y paneles (pendiente de aprobación para arrancar).
+- **Última fase completada:** Fase 4 — Toolbar y composer (GlassButtonGroup/GlassTabs y composer con GlassLayer; verificado en navegador).
+- **Próxima fase:** Fase 5 — Diálogos, menús, paleta y paneles (GlassDialog/GlassMenu, paneles planos y Ajustes con GlassTabs).
 - **Estado de arranque:** `mode` por defecto `'glass'`; si no hay WebGL2 se cae a `'performance'`.
 - **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
@@ -41,8 +41,8 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 | 1 | Infraestructura del kit (Tailwind, alias, lg.css, kit completo) | Completada |
 | 2 | Modos, tokens, fondo y Ajustes | Completada |
 | 3 | Tarjetas (GlassCard, glow, spawn con muelle JS) | Completada |
-| 4 | Toolbar y composer | En curso (pendiente de arranque) |
-| 5 | Diálogos, menús, paleta y paneles | Pendiente |
+| 4 | Toolbar y composer | Completada |
+| 5 | Diálogos, menús, paleta y paneles | En curso (pendiente de arranque) |
 | 6 | Limpieza (data-style, SVG #liquid, restos) | Pendiente |
 | 7 | Bench y cierre del tema | Pendiente |
 | 8 | Conectores (rama `feat/connectors`) | Pendiente |
@@ -108,6 +108,13 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 - Toolbar: `GlassButton`/`GlassButtonGroup` para acciones; Claro/Oscuro con `GlassTabs`; botón de Ajustes; sin control Hilos (vive en Ajustes).
 - Composer: misma interacción; superficie de vidrio del kit (pill expandible) con el tempo del kit; en Rendimiento se conserva el CSS actual (incluido `prism-border`).
 - **Salida:** todas las acciones de la toolbar funcionan; composer idéntico en comportamiento; build.
+- **Resultado (2026-12-18):** implementado y probado en navegador (dev, viewport 812×582, 8–10 tarjetas):
+  - Toolbar glass: `.toolbar` queda transparente (`.toolbar-glass`) y cada bloque es un `GlassButtonGroup` clear del kit con su propio cuerpo de vidrio: Proyecto (Volver), Lienzo (Buscar + separador + Tarjeta, Grupo con contador, Codex, Grafo, Vista previa), Historial (Deshacer/Rehacer con `disabled`), Utilidades (Papelera con badge, Ayuda, Ajustes); Claro/Oscuro es un `GlassTabs` (valor = `theme`; al cambiar llama a `toggleTheme`). El nombre del proyecto sigue siendo editable fuera de los grupos; avisos `loopWarn`/`notice` se mantienen. Sin control Hilos.
+  - Rendimiento conserva el JSX/CSS original completo (botones `.btn`, `.seg`, sin hosts ni glass del kit); la rama glass se elige con `mode === 'glass'` en `Board`.
+  - Composer: en glass `.composer-inner` es host (`data-glass-host`) con `GlassLayer material="clear" tint={0.62} blur={4} swell={false} pull={false}` como primer hijo; `prism-border` se oculta por CSS; se quita la sombra CSS del wrapper; `.composer-inner` pasa a `inset: 0`, `border-radius: 18px`, `overflow: visible`. Misma interacción (hover/expansión, Enter, Shift+Enter, Escape, cierre diferido, borrador, clic fuera).
+  - Verificado: glass oscuro/claro; 4 grupos glass listos + `GlassTabs` (la lente del kit viaja al cambiar de tema y el canvas se limpia al asentar); cambiar Tema desde la toolbar actualiza `data-theme` y persiste; Buscar abre la paleta y Esc la cierra; Tarjeta crea tarjeta (9→10); Papelera, Vista previa, Codex y Ayuda abren sus modales; composer expande 280×56→520×150 y el canvas del kit pasa de 296×115 a 536×284; Enter crea la tarjeta fija encima del composer y vuelve a idle; al volver a Rendimiento toolbar/composer quedan con la estructura antigua (12 `.btn`, `.seg`, prism visible, sombra e inset 2 px) y 0 canvas; consola sin errores.
+  - Nota de rendimiento (para Fase 7): en la prueba se llega a 14 hosts/canvas con 10 tarjetas (4 grupos + lente de tabs + composer + 8 tarjetas glass no-Start); sin medir FPS todavía.
+  - Build OK: JS 917,35 kB (296,64 gzip; +78,65 kB por GlassTabs/SegmentedControl/GlassLens/Toolbar de UI SDK), CSS 131,91 kB (22,76 gzip). Lint sin errores (solo avisos preexistentes).
 
 ### Fase 5 — Diálogos, menús, paleta y paneles
 
@@ -155,6 +162,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 | 2026-12-18 | 1 | Tailwind v4 + alias `@` + kit completo (38 archivos, UI SDK beta.13); build OK; parche `erasableSyntaxOnly` en `glass-wave-renderer.ts` | `9b4dca0` |
 | 2026-12-18 | 2 | `mode` glass/performance, tokens planos, fondo estático/animado, Ajustes estructural, toggles fuera de toolbar; verificado en navegador | `041d279` |
 | 2026-12-18 | 3 | Tarjetas con `GlassCard` (glow y anillo como capas hijas), `card-shine`/`sg-deal` sólo en Rendimiento, spawn fijo con muelles JS, default `glass` y caída sin WebGL2; verificado en navegador | `4297ad5` |
+| 2026-12-18 | 4 | Toolbar con `GlassButtonGroup`/`GlassTabs`, composer con `GlassLayer` en glass y CSS original en Rendimiento; acciones y cambio de modo verificados en navegador | pendiente |
 
 ## 6. Cómo retomar tras una interrupción
 

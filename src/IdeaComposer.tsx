@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { GlassLayer } from './components/liquid-glass/glass-layer';
+import { useStore } from './store';
 
 /* Composer inferior (UI 2.0): píldora "Atrapa una idea" que se expande al
    acercar el cursor. Solo crea la tarjeta en el lienzo; no abre editor ni
@@ -9,6 +11,8 @@ export interface IdeaComposerProps {
 }
 
 export function IdeaComposer({ onCreate }: IdeaComposerProps) {
+  const mode = useStore((s) => s.mode);
+  const glass = mode === 'glass';
   const [active, setActive] = useState(false);
   const [text, setText] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -62,7 +66,7 @@ export function IdeaComposer({ onCreate }: IdeaComposerProps) {
   return (
     <div
       ref={wrapRef}
-      className={`composer${active ? ' active' : ''}`}
+      className={`composer${active ? ' active' : ''}${glass ? ' composer-glass' : ''}`}
       onMouseEnter={() => {
         cancelClose();
         setActive(true);
@@ -72,7 +76,8 @@ export function IdeaComposer({ onCreate }: IdeaComposerProps) {
       <div className="prism-border" aria-hidden="true">
         <i />
       </div>
-      <div className="composer-inner">
+      <div className="composer-inner" data-glass-host={glass ? '' : undefined}>
+        {glass && <GlassLayer material="clear" tint={0.62} blur={4} swell={false} pull={false} />}
         <div className="composer-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <path d="M12 2l1.45 5.55L19 9l-5.55 1.45L12 16l-1.45-5.55L5 9l5.55-1.45L12 2zM19 15l.75 2.25L22 18l-2.25.75L19 21l-.75-2.25L16 18l2.25-.75L19 15z" />

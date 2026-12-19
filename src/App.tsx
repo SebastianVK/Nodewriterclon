@@ -23,6 +23,12 @@ import ConfirmDeleteConnectionsModal from './ConfirmDeleteConnectionsModal';
 import { IdeaComposer } from './IdeaComposer';
 import GraphView, { type GraphEndpoint } from './GraphView';
 import { getGlassEngine } from './components/liquid-glass/engine';
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from './components/liquid-glass/glass-button-group';
+import { GlassTabs } from './components/liquid-glass/glass-tabs';
 import { currentProject, runHistoryBatch, useStore } from './store';
 import {
   CARD_COLORS,
@@ -102,6 +108,10 @@ import { collectImgIds, getImages, isImageFile, putImage, resolveImgRefs } from 
 
 const nodeTypes = { card: CardNode, group: GroupNode };
 const edgeTypes = { thread: ThreadEdge };
+const THEME_TABS = [
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Oscuro' },
+] as const;
 const GROUP_COLLAPSED_WIDTH = 248;
 const GROUP_COLLAPSED_HEIGHT = 44;
 const SUMMARY_PREFIX = 'summary:';
@@ -1737,6 +1747,7 @@ function Board({ projectId }: { projectId: string }) {
   const ungroupAll = useStore((s) => s.ungroupAll);
   const theme = useStore((s) => s.theme);
   const toggleTheme = useStore((s) => s.toggleTheme);
+  const mode = useStore((s) => s.mode);
   const linkStyle = useStore((s) => s.linkStyle);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
@@ -2512,10 +2523,22 @@ function Board({ projectId }: { projectId: string }) {
         addCardAt(pos.x, pos.y);
       }}
     >
-      <div className="toolbar">
-        <button className="btn btn-icon" title="Volver a proyectos" onClick={() => openProject(null)}>
-          <ArrowLeft size={18} />
-        </button>
+      <div className={mode === 'glass' ? 'toolbar toolbar-glass' : 'toolbar'}>
+        {mode === 'glass' ? (
+          <GlassButtonGroup material="clear" size="md" aria-label="Proyecto" className="toolbar-glass-group">
+            <GlassButtonGroupItem
+              aria-label="Volver a proyectos"
+              title="Volver a proyectos"
+              onClick={() => openProject(null)}
+            >
+              <ArrowLeft size={18} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+        ) : (
+          <button className="btn btn-icon" title="Volver a proyectos" onClick={() => openProject(null)}>
+            <ArrowLeft size={18} />
+          </button>
+        )}
         {nameDraft === null ? (
           <button className="project-name" onClick={() => setNameDraft(project.name)}>
             {project.name}
@@ -2540,63 +2563,149 @@ function Board({ projectId }: { projectId: string }) {
         <span className="toolbar-spacer" />
         {loopWarn && <span className="warn">Esa conexión crearía un ciclo</span>}
         {notice && <span className="warn">{notice}</span>}
-        <button
-          className="btn btn-icon toolbar-search"
-          title={activeTags.length > 0 ? `Buscar (${activeTags.length} filtros)` : 'Buscar (Ctrl+K)'}
-          onClick={() => setPaletteOpen(true)}
-        >
-          <Search size={18} />
-          {activeTags.length > 0 && <span className="toolbar-search-badge">{activeTags.length}</span>}
-        </button>
-        <button className="btn btn-secondary" onClick={addCardCenter}>
-          <Plus size={16} /> Tarjeta
-        </button>
-        <button
-          className="btn btn-secondary"
-          title={
-            groupableSelectedCards.length > 0
-              ? `Agrupar ${groupableSelectedCards.length} tarjeta${groupableSelectedCards.length === 1 ? '' : 's'} seleccionada${groupableSelectedCards.length === 1 ? '' : 's'} (Ctrl+G)`
-              : 'Añadir grupo'
-          }
-          onClick={groupSelectedCards}
-        >
-          <GroupIcon size={16} /> Grupo
-          {groupableSelectedCards.length > 0 && <span className="btn-count">{groupableSelectedCards.length}</span>}
-        </button>
-        <button className="btn btn-secondary" title="Codex de historia" onClick={() => openCodex(null)}>
-          <BookOpen size={16} /> Codex
-        </button>
-        <button className="btn btn-secondary" title="Vista grafo" onClick={() => setGraphOpen(true)}>
-          <Network size={16} /> Grafo
-        </button>
-        <button className="btn btn-primary" onClick={() => setExportOpen(true)}>
-          <FileDown size={16} /> Vista previa
-        </button>
-        <button className="btn btn-icon" title="Deshacer (Ctrl+Z)" onClick={undo} disabled={!canUndo}>
-          <Undo2 size={18} />
-        </button>
-        <button className="btn btn-icon" title="Rehacer (Ctrl+Shift+Z)" onClick={redo} disabled={!canRedo}>
-          <Redo2 size={18} />
-        </button>
-        <div className="seg" role="group" aria-label="Tema">
-          <span className="seg-thumb" style={{ transform: `translateX(${theme === 'dark' ? 100 : 0}%)` }} />
-          <button className={theme === 'light' ? 'on' : ''} onClick={() => theme === 'dark' && toggleTheme()}>
-            Claro
-          </button>
-          <button className={theme === 'dark' ? 'on' : ''} onClick={() => theme === 'light' && toggleTheme()}>
-            Oscuro
-          </button>
-        </div>
-        <button className="btn btn-icon" title="Papelera" onClick={() => setTrashOpen(true)}>
-          <Trash size={18} />
-          {trashedCount > 0 && <span className="badge">{trashedCount}</span>}
-        </button>
-        <button className="btn btn-icon" title="Ayuda" onClick={() => setHelpOpen(true)}>
-          <CircleQuestionMark size={18} />
-        </button>
-        <button className="btn btn-icon" title="Ajustes" onClick={() => setSettingsOpen(true)}>
-          <Settings size={18} />
-        </button>
+        {mode === 'glass' ? (
+          <>
+            <GlassButtonGroup material="clear" size="md" aria-label="Lienzo" className="toolbar-glass-group">
+              <GlassButtonGroupItem
+                aria-label={activeTags.length > 0 ? `Buscar (${activeTags.length} filtros)` : 'Buscar (Ctrl+K)'}
+                title={activeTags.length > 0 ? `Buscar (${activeTags.length} filtros)` : 'Buscar (Ctrl+K)'}
+                onClick={() => setPaletteOpen(true)}
+                className="toolbar-search"
+              >
+                <Search size={18} />
+                {activeTags.length > 0 && <span className="toolbar-search-badge">{activeTags.length}</span>}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem title="Añadir tarjeta" onClick={addCardCenter}>
+                <Plus size={16} /> Tarjeta
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                title={
+                  groupableSelectedCards.length > 0
+                    ? `Agrupar ${groupableSelectedCards.length} tarjeta${groupableSelectedCards.length === 1 ? '' : 's'} seleccionada${groupableSelectedCards.length === 1 ? '' : 's'} (Ctrl+G)`
+                    : 'Añadir grupo'
+                }
+                onClick={groupSelectedCards}
+              >
+                <GroupIcon size={16} /> Grupo
+                {groupableSelectedCards.length > 0 && <span className="btn-count">{groupableSelectedCards.length}</span>}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem title="Codex de historia" onClick={() => openCodex(null)}>
+                <BookOpen size={16} /> Codex
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem title="Vista grafo" onClick={() => setGraphOpen(true)}>
+                <Network size={16} /> Grafo
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem title="Vista previa" onClick={() => setExportOpen(true)}>
+                <FileDown size={16} /> Vista previa
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+            <GlassButtonGroup material="clear" size="md" aria-label="Historial" className="toolbar-glass-group">
+              <GlassButtonGroupItem
+                aria-label="Deshacer (Ctrl+Z)"
+                title="Deshacer (Ctrl+Z)"
+                onClick={undo}
+                disabled={!canUndo}
+              >
+                <Undo2 size={18} />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                aria-label="Rehacer (Ctrl+Shift+Z)"
+                title="Rehacer (Ctrl+Shift+Z)"
+                onClick={redo}
+                disabled={!canRedo}
+              >
+                <Redo2 size={18} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+            <GlassTabs
+              aria-label="Tema"
+              size="md"
+              value={theme}
+              onValueChange={(next) => {
+                if (next !== theme) toggleTheme();
+              }}
+              options={THEME_TABS}
+            />
+            <GlassButtonGroup material="clear" size="md" aria-label="Utilidades" className="toolbar-glass-group">
+              <GlassButtonGroupItem
+                aria-label="Papelera"
+                title="Papelera"
+                onClick={() => setTrashOpen(true)}
+                className="relative"
+              >
+                <Trash size={18} />
+                {trashedCount > 0 && <span className="badge">{trashedCount}</span>}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem aria-label="Ayuda" title="Ayuda" onClick={() => setHelpOpen(true)}>
+                <CircleQuestionMark size={18} />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem aria-label="Ajustes" title="Ajustes" onClick={() => setSettingsOpen(true)}>
+                <Settings size={18} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+          </>
+        ) : (
+          <>
+            <button
+              className="btn btn-icon toolbar-search"
+              title={activeTags.length > 0 ? `Buscar (${activeTags.length} filtros)` : 'Buscar (Ctrl+K)'}
+              onClick={() => setPaletteOpen(true)}
+            >
+              <Search size={18} />
+              {activeTags.length > 0 && <span className="toolbar-search-badge">{activeTags.length}</span>}
+            </button>
+            <button className="btn btn-secondary" onClick={addCardCenter}>
+              <Plus size={16} /> Tarjeta
+            </button>
+            <button
+              className="btn btn-secondary"
+              title={
+                groupableSelectedCards.length > 0
+                  ? `Agrupar ${groupableSelectedCards.length} tarjeta${groupableSelectedCards.length === 1 ? '' : 's'} seleccionada${groupableSelectedCards.length === 1 ? '' : 's'} (Ctrl+G)`
+                  : 'Añadir grupo'
+              }
+              onClick={groupSelectedCards}
+            >
+              <GroupIcon size={16} /> Grupo
+              {groupableSelectedCards.length > 0 && <span className="btn-count">{groupableSelectedCards.length}</span>}
+            </button>
+            <button className="btn btn-secondary" title="Codex de historia" onClick={() => openCodex(null)}>
+              <BookOpen size={16} /> Codex
+            </button>
+            <button className="btn btn-secondary" title="Vista grafo" onClick={() => setGraphOpen(true)}>
+              <Network size={16} /> Grafo
+            </button>
+            <button className="btn btn-primary" onClick={() => setExportOpen(true)}>
+              <FileDown size={16} /> Vista previa
+            </button>
+            <button className="btn btn-icon" title="Deshacer (Ctrl+Z)" onClick={undo} disabled={!canUndo}>
+              <Undo2 size={18} />
+            </button>
+            <button className="btn btn-icon" title="Rehacer (Ctrl+Shift+Z)" onClick={redo} disabled={!canRedo}>
+              <Redo2 size={18} />
+            </button>
+            <div className="seg" role="group" aria-label="Tema">
+              <span className="seg-thumb" style={{ transform: `translateX(${theme === 'dark' ? 100 : 0}%)` }} />
+              <button className={theme === 'light' ? 'on' : ''} onClick={() => theme === 'dark' && toggleTheme()}>
+                Claro
+              </button>
+              <button className={theme === 'dark' ? 'on' : ''} onClick={() => theme === 'light' && toggleTheme()}>
+                Oscuro
+              </button>
+            </div>
+            <button className="btn btn-icon" title="Papelera" onClick={() => setTrashOpen(true)}>
+              <Trash size={18} />
+              {trashedCount > 0 && <span className="badge">{trashedCount}</span>}
+            </button>
+            <button className="btn btn-icon" title="Ayuda" onClick={() => setHelpOpen(true)}>
+              <CircleQuestionMark size={18} />
+            </button>
+            <button className="btn btn-icon" title="Ajustes" onClick={() => setSettingsOpen(true)}>
+              <Settings size={18} />
+            </button>
+          </>
+        )}
       </div>
 
       <svg className="sg-defs" aria-hidden="true" focusable="false">

@@ -322,6 +322,32 @@ label.field-label {
   padding: 0.6rem 0.75rem;
 }
 
+/* Toolbar en glass: contenedor transparente; cada grupo del kit es su
+   propia píldora de vidrio (GlassButtonGroup / GlassTabs). */
+.toolbar.toolbar-glass {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  padding: 0;
+  gap: 0.5rem;
+}
+
+.toolbar-glass .project-name {
+  color: var(--ink);
+}
+
+.toolbar-glass .project-name:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.toolbar-glass .badge {
+  top: 0;
+  right: 0;
+}
+
 @media (max-width: 900px) {
   .toolbar {
     gap: 0.4rem;
@@ -620,6 +646,19 @@ label.field-label {
   .composer:hover {
     transform: none;
   }
+}
+
+/* Composer en glass: la superficie la pinta GlassLayer del kit dentro de
+   .composer-inner (host); el marco prismático y la sombra CSS quedan para
+   Rendimiento. El canvas puede salir del host (sombra), así que no se recorta. */
+[data-mode='glass'] .composer {
+  box-shadow: none;
+}
+
+[data-mode='glass'] .composer-inner {
+  inset: 0;
+  border-radius: 18px;
+  overflow: visible;
 }
 
 /* ============ nodos tarjeta ============ */
