@@ -73,9 +73,11 @@ export function IdeaComposer({ onCreate }: IdeaComposerProps) {
       }}
       onMouseLeave={scheduleClose}
     >
-      <div className="prism-border" aria-hidden="true">
-        <i />
-      </div>
+      {!glass && (
+        <div className="prism-border" aria-hidden="true">
+          <i />
+        </div>
+      )}
       <div className="composer-inner" data-glass-host={glass ? '' : undefined}>
         {glass && <GlassLayer material="clear" tint={0.62} blur={4} swell={false} pull={false} />}
         <div className="composer-mark" aria-hidden="true">

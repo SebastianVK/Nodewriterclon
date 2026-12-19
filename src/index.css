@@ -213,24 +213,6 @@
   --grid-dot: rgba(255, 255, 255, 0.1);
 }
 
-/* Liquid glass: refracción fuerte y rim light (estilo del prototipo) */
-[data-style='liquid'][data-theme='dark'] {
-  --card: rgba(255, 255, 255, 0.07);
-  --panel: rgba(255, 255, 255, 0.09);
-  --paper-card: rgba(255, 255, 255, 0.07);
-  --g-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.1));
-  --g-edge: rgba(255, 255, 255, 0.35);
-  --g-hi: inset 1.5px 1.5px 1px -0.5px rgba(255, 255, 255, 0.7), inset -1.5px -1.5px 1px -0.5px rgba(255, 255, 255, 0.35), inset 0 0 22px rgba(255, 255, 255, 0.08);
-}
-[data-style='liquid'][data-theme='light'] {
-  --card: rgba(255, 255, 255, 0.28);
-  --panel: rgba(255, 255, 255, 0.38);
-  --paper-card: rgba(255, 255, 255, 0.4);
-  --g-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.2) 50%, rgba(255, 255, 255, 0.5));
-  --g-edge: rgba(255, 255, 255, 0.95);
-  --g-hi: inset 1.5px 1.5px 1px -0.5px #fff, inset -1.5px -1.5px 1px -0.5px rgba(255, 255, 255, 0.8), inset 0 0 22px rgba(255, 255, 255, 0.35);
-}
-
 * {
   box-sizing: border-box;
 }
