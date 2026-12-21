@@ -1,13 +1,13 @@
 # Tema Liquid Glass global — plan por fases y progreso
 
 > Archivo de continuidad. Si se interrumpe la sesión, leer §1 (estado), §3 (fases) y §6 (cómo retomar).
-> Última actualización: 2026-12-18
+> Última actualización: 2026-12-21
 
 ## 1. Estado actual
 
-- **Fase actual:** Fase 7 — Bench y cierre del tema (pendiente de aprobación para arrancar).
-- **Última fase completada:** Fase 6 — Limpieza (fuera `[data-style='liquid']`, SVG `#liquid`/`.liquid-filter` y sección liquid; `prism-border`/`card-shine` sólo en Rendimiento; CSS muerto; verificado en navegador y build OK).
-- **Próxima fase:** Fase 7 — Bench y cierre del tema (compilar exe, medir 6/20/60 tarjetas y arranque, informe).
+- **Fase actual:** Fase 7 — Bench y cierre del tema (completada; pendiente de aprobación para arrancar Fase 8).
+- **Última fase completada:** Fase 7 — Bench y cierre del tema (exe release `StoryGraph-liquid-glass.exe`, bench real 6/20/60 × reposo/arrastre × glass/performance × oscuro/claro, arranque, optimización de luz de puntero en tarjetas e informe `docs/theme-glass-bench.md`).
+- **Próxima fase:** Fase 8 — Conectores (rama nueva `feat/connectors`; ver §9).
 - **Estado de arranque:** `mode` por defecto `'glass'`; si no hay WebGL2 se cae a `'performance'`.
 - **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
@@ -21,7 +21,7 @@
 
 - **Base:** mergear PR #6 (`feat/tauri-migration`) en `main` y ramificar desde ahí. `gh` no está instalado: el merge se hace con git local y push a `origin/main` (o desde la web de GitHub).
 - **Estilo por defecto:** kit completo de https://liquidglass.onemorethink.dev (WebGL2 + UI SDK `@ui-sdk/core`, `@ui-sdk/react` `0.1.0-beta.13`) con variantes claro/oscuro.
-- **Modo Rendimiento:** reutiliza el vidrio CSS “Normal” actual (backdrop-filter, fondo animado, `card-shine`), acotado a `[data-mode='performance']`. No se borra: se convierte en el tema ligero.
+- **Modo Rendimiento:** reutiliza el vidrio CSS “Normal” actual (backdrop-filter, fondo animado, `card-shine`), acotado a `[data-mode='performance']`. No se borra: se convierte en el tema ligero. Debe quedar visualmente idéntico a `main`; el bench de Fase 7 muestra que con 60 tarjetas su `backdrop-filter` + fondo animado rinde ~31–33 fps (ver informe); cualquier cambio de aspecto para acelerarlo queda pendiente de decisión de producto.
 - **Selección de modo/tema:** en Ajustes (diálogo nuevo). La toolbar pierde el toggle “Normal / Liquid glass”. El estado viejo `style` se ignora y se arranca en `glass` cuando el tema esté completo (durante la transición se parte de `performance`).
 - **Fondo en modo glass:** gradientes radiales estáticos + retícula (el snapshot del kit no ve `filter: blur`). Fondo animado sólo en Rendimiento.
 - **Tarjetas:** `GlassCard`; se conservan el glow `--card-color` y el anillo de selección. Fuera `card-shine`/`--mx`/`--my` en glass.
@@ -44,7 +44,7 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 | 4 | Toolbar y composer | Completada |
 | 5 | Diálogos, menús, paleta y paneles | Completada |
 | 6 | Limpieza (data-style, SVG #liquid, restos) | Completada |
-| 7 | Bench y cierre del tema | Pendiente |
+| 7 | Bench y cierre del tema | Completada |
 | 8 | Conectores (rama `feat/connectors`) | Pendiente |
 
 ### Fase 0 — Base
@@ -153,6 +153,13 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 - Criterios orientativos: 6 tarjetas ≥ 59/57 fps; 20 ≥ 58/55; 60 ≥ 55 (si no, documentar y recomendar Rendimiento); arranque ≤ ~750 ms; cero `live`; un solo contexto WebGL2.
 - Corregir lo que salga; actualizar informe con números medidos (no estimados).
 - **Salida:** informe final y exe de prueba.
+- **Resultado (2026-12-21):**
+  - Exe release con `npx tauri build --no-bundle` (9.672.192 bytes, `StoryGraph-liquid-glass.exe`; `src-tauri/Cargo.toml` revertido).
+  - Bench real por CDP con ventana al frente y clic real (3 repeticiones por celda, 6/20/60 tarjetas × reposo/arrastre × glass/performance × oscuro/claro) en `docs/theme-glass-bench.md`. Resumen de medianas: glass oscuro/claro 6 y 20 tarjetas 60 fps reposo y 59,5–60 arrastre; glass 60 tarjetas 60 reposo y ~54 arrastre (0–1 frames > 33 ms); Rendimiento 6 y 20 tarjetas 55–60 fps, 60 tarjetas ~31–33 fps (reposo y arrastre) por el `backdrop-filter` de cada tarjeta sobre el fondo animado heredado de `main` (diagnóstico: quitarlo o quitar animaciones da 60 fps). Un solo contexto WebGL2 en glass (0 en Rendimiento), cero `live`; hosts/canvas 12/26/66 en glass con 6/20/60 tarjetas.
+  - **Optimización del kit:** el motor redibujaba todas las vistas visibles en cada `pointermove` (45 movimientos sobre el tablero costaban 2.910 ms de script y 3.165 ms de tarea con 60 tarjetas glass). Se añadió `GlassOptics.pointerLight`, `GlassLayer` lo respeta, `engine.ts` mantiene `pointerViews` (sólo vistas cuyo lente depende del puntero) y `CardNode` pasa `CARD_GLASS_OPTICS = { pointerLight: false }`; el script bajó a 153 ms, el arrastre de 45 pasos de 857 a 238 ms y el arrastre con 60 tarjetas subió de 38–42 a ~54 fps.
+  - Arranque `frontend_ready` (mediana de 5): glass 1.070 ms, Rendimiento 1.019 ms; el desglose muestra ~710–800 ms de `setup` del shell Tauri/WebView2 y ~50 ms de diferencia del kit. La línea base de 618 ms no se reproduce en esta sesión; se midió también `main` en el mismo entorno con `StoryGraph-main-ref.exe` (ver informe).
+  - Build OK: JS 1.078,86 kB (351,52 gzip), CSS 134,66 kB (23,08 gzip). Lint sin errores (sólo avisos preexistentes del kit/App).
+  - Recomendación: mantener glass como modo por defecto; Rendimiento sigue siendo el aspecto antiguo y la caída sin WebGL2, pero en esta iGPU no es más rápido con 60 tarjetas.
 
 ### Fase 8 — Conectores (rama nueva `feat/connectors`, después del tema)
 
@@ -178,6 +185,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 | 2026-12-18 | 4 | Toolbar con `GlassButtonGroup`/`GlassTabs`, composer con `GlassLayer` en glass y CSS original en Rendimiento; acciones y cambio de modo verificados en navegador | `8fe61ea` |
 | 2026-12-18 | 5 | Diálogos (`GlassDialog`/`GlassModal`/`glass-dialogs.tsx`), menú contextual con `GlassMenu`, paleta con `GlassInput`, Ajustes con `GlassTabs` y paneles planos; ramas Rendimiento y diálogos nativos intactos; verificado en navegador en ambos modos y temas | `1d0000f` |
 | 2026-12-18 | 6 | Limpieza: fuera `[data-style='liquid']`, SVG `#liquid`/`.liquid-filter` y sección liquid de `App.css`; `prism-border` condicional y `card-shine` sólo Rendimiento; CSS muerto y referencias §7 al día; verificado en navegador (ambos modos) y build OK | `ade5589` |
+| 2026-12-21 | 7 | Exe release y bench real 6/20/60 × reposo/arrastre × modos/temas en `docs/theme-glass-bench.md`; optimización de luz de puntero en tarjetas (`pointerViews`/`pointerLight`), 1 solo WebGL2, cero `live`; glass ~60 fps reposo y ~54 con 60 arrastrando; Rendimiento con 60 ~31–33 fps por CSS heredado (documentado, sin cambiar aspecto); arranque medido | `ceb2e5f` |
 
 ## 6. Cómo retomar tras una interrupción
 
@@ -193,20 +201,25 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 - CSS: `src/index.css` (tokens `:root`, `[data-theme='dark']`, `[data-mode='glass']` planos y `color-scheme`), `src/App.css` (base de Rendimiento + overrides/ajustes `[data-mode='glass']` al final), `src/lg.css` (Tailwind del kit, importado en `main.tsx`).
 - JSX clave: `src/App.tsx` (toolbar ~3050, `SettingsModal` ~1869, backdrop ~3533), `src/CardNode.tsx`, `src/GroupNode.tsx`, `src/IdeaComposer.tsx`, `src/ThreadEdge.tsx`, `src/glass-dialogs.tsx`, `src/store.ts` (`theme`, `mode`, `linkStyle`; persist con descarte de `style` viejo), `src/types.ts` (`Connection` ~18).
 - Exes de prueba: `D:\SteamLibrary\apps git\storygraph-builds\`. Todos comparten `com.sebastianvk.storygraph` y perfil WebView2 → mismo localStorage; ejecutar de uno en uno. Abren con demo sembrada (START + “La llamada” + “El cruce”); para resetear: `localStorage.clear()` + reload.
-- Bench (temp): `D:\Usuarios\Hp\AppData\Local\Temp\opencode\` → `cdp-eval.mjs`, `drag-fps.mjs`, `ab-glass.mjs`, `expr-idle-fps.js`, `expr-nodes.js`, `expr-setup.js`, `expr-reset.js`, `click-point.ps1`, `focus-app.ps1`, `capture-existing.ps1`, `shot-window.ps1`.
+- Bench (temp): `D:\Usuarios\Hp\AppData\Local\Temp\opencode\` → `cdp-eval.mjs`, `drag-fps.mjs`, `ab-glass.mjs`, `expr-idle-fps.js`, `expr-nodes.js`, `expr-setup.js`, `expr-reset.js`, `click-point.ps1`, `focus-app.ps1`, `capture-existing.ps1`, `shot-window.ps1`; Fase 7: `bench-startup.ps1`, `bench-app.mjs`, `diag-perf.mjs`, `diag-drag.mjs`, `diag-drag2.mjs`, `diag-metrics.mjs`, `diag-script.mjs`, `prep-startup.mjs`, `bench-phase7-raw.json`, `bench-phase7-raw2.json`.
+- Informe de bench: `docs/theme-glass-bench.md` (Fase 7). Exe de prueba: `StoryGraph-liquid-glass.exe`; la referencia de `main` se compiló en un worktree temporal (`StoryGraph-main-ref.exe`) y se eliminó tras medirla.
 - La ventana debe estar al frente y el clic ser real; `Page.bringToFront` no basta (si no, WebView baja a 30 fps).
 - Equipo: i5-8265U, 1366×768 (área 1366×728), dpr 1, 60 Hz, WebView2 158, Rust 1.98, Node 22.23.
 - No tocar: `.agents/skills/glisse/`, `Brainstorming Canvas.zip`, `bench-results.json`.
 
 ## 8. Línea base medida (referencia para el bench)
 
-- Arranque Tauri: `frontend_ready` ≈ 618 ms mediana; ventana 1366×768; MSI 3.20 MiB, NSIS 2.20 MiB.
-- 6 tarjetas (exe, ventana al frente, CDP rAF + clic real):
+- Arranque Tauri histórico: `frontend_ready` ≈ 618 ms mediana; ventana 1366×768; MSI 3.20 MiB, NSIS 2.20 MiB. En Fase 7 no se reproduce: en esta sesión `frontend_ready` mediana glass 1.070 ms y Rendimiento 1.019 ms; `main` en el mismo entorno con `StoryGraph-main-ref.exe`: mediana 1.003 ms (1.477 frío, luego 1.028/1.003/999/963), así que frente a `main` glass añade ~67 ms y Rendimiento ~16 ms.
+- Bench Fase 7 (exe release, `docs/theme-glass-bench.md`, mediana de 3):
+  - glass: 6 y 20 tarjetas 60 fps reposo / 59,5–60 arrastre; 60 tarjetas 60 reposo / ~54 arrastre en oscuro y claro.
+  - Rendimiento: 6 y 20 tarjetas 55–60 fps; 60 tarjetas ~31–33 fps (reposo y arrastre) por el `backdrop-filter` de cada tarjeta sobre el fondo animado heredado de `main`.
+  - 1 solo contexto WebGL2 en glass (0 en Rendimiento), cero `live`; 12/26/66 hosts y canvas en glass con 6/20/60 tarjetas.
+- 6 tarjetas (bench previo, exe, ventana al frente, CDP rAF + clic real):
   - Kit `GlassCard` (sin `live`, fondo animado apagado): 60,5 fps reposo; 60,4/59,6 fps arrastrando; 0 frames lentos.
   - glisse: ~37 fps reposo/arrastre; descartado.
 - Bench sintético: `blur` 60 fps con 20 y 60 tarjetas; `liquid` (SVG) 60 fps con 20 y 37–53 con 60; glisse 5–10 fps con 20 y ~1,9 con 60.
 - `live` del kit: repintaba la página cada frame (~480 s de CPU del renderer); prohibido.
-- Pendiente de medir: estilo Rendimiento dentro del exe con fondo animado (la línea base de arriba es el bench sintético), y glass con 20/60 tarjetas.
+- Pendiente de medir: nada del alcance del tema; cubierto por Fase 7.
 
 ## 9. Especificación de conectores (Fase 8)
 
