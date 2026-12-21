@@ -20,6 +20,9 @@ export interface CardNodeData extends Record<string, unknown> {
 }
 
 const MAX_TAGS = 3;
+/* Las tarjetas no responden al puntero (ni inclinación de luz ni brillo de pulsación):
+   con 20-60 tarjetas, redibujarlas en cada pointermove satura el hilo principal. */
+const CARD_GLASS_OPTICS = { pointerLight: false };
 
 /* Bordes invisibles de conexión (prototipo): no hay puntos, solo el borde
    de la tarjeta. Son handles `source` en los 4 lados; con ConnectionMode.Loose
@@ -154,6 +157,7 @@ function CardNodeComponent({ data, selected }: NodeProps) {
         <GlassCard
           material="clear"
           live={false}
+          optics={CARD_GLASS_OPTICS}
           className={`card-node card-glass rounded-[14px]${dimmed ? ' dimmed' : ''}`}
           style={{ ['--card-color' as string]: card.color } as CSSProperties}
         >

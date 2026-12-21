@@ -2141,6 +2141,8 @@ function createEngine(): GlassEngine | null {
     onBlob: boolean
   }
   const lights = new Map<GlassView, Lit>()
+  /** Views whose last lens depends on the pointer (cursor light or press light): only they redraw when the pointer moves. */
+  const pointerViews = new Set<GlassView>()
   let relit = false
   const hostOf = (v: GlassView) => v.canvas.parentElement
   /** The pointer is on this glass: inside its body, and on its host (not on something lying over it). */
@@ -2624,6 +2626,8 @@ function createEngine(): GlassEngine | null {
    */
   const draw = (v: GlassView, refresh: boolean, repaint: boolean, read?: GlassLens | null, kept = false, lightOnly = false) => {
     const m = read !== undefined ? read : v.lens(refresh)
+    if (m && (m.cursorLight || m.pointerLight !== false)) pointerViews.add(v)
+    else pointerViews.delete(v)
     let on = shown.get(v)
     if (!on) shown.set(v, (on = { sent: [], box: '' }))
     if (!m || m.width < 2 || m.height < 2) {
@@ -3149,7 +3153,7 @@ function createEngine(): GlassEngine | null {
           if (a) walked = fading = a.due = true
         }
       }
-      if (moving || glowing || v.dirty || again || relight || fading) {
+      if (moving || glowing || v.dirty || again || (relight && pointerViews.has(v)) || fading) {
         // Nothing but that fade: the page's picture is not read again for it.
         const kept = !(moving || glowing || v.dirty || again || relight)
         const refresh = v.dirty
@@ -3508,6 +3512,7 @@ function createEngine(): GlassEngine | null {
     remove: (v) => {
       views.delete(v)
       lights.delete(v)
+      pointerViews.delete(v)
       flashes.delete(v)
       // The glass that melted into it lets go.
       if (v.button === true) {
