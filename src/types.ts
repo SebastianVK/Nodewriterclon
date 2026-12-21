@@ -24,7 +24,14 @@ export interface Connection {
   /** Borde por el que se agarró/soltó (t/r/b/l). Opcional: por defecto r→l. */
   sourceHandle?: string | null;
   targetHandle?: string | null;
+  /** Desplazamiento del codo (trazado recto) respecto al centro, en unidades de flujo. */
+  elbow?: number;
 }
+
+/** Anclaje de las aristas: a los handles guardados o al borde que mira al otro nodo. */
+export type LinkAnchor = 'anchored' | 'floating';
+/** Trazado de las aristas: curvo (bezier/Q) o recto (escalonado). */
+export type LinkRoute = 'curved' | 'orthogonal';
 
 export interface Group {
   id: string;

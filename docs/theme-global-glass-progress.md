@@ -5,11 +5,11 @@
 
 ## 1. Estado actual
 
-- **Fase actual:** Fase 7 — Bench y cierre del tema (completada; pendiente de aprobación para arrancar Fase 8).
-- **Última fase completada:** Fase 7 — Bench y cierre del tema (exe release `StoryGraph-liquid-glass.exe`, bench real 6/20/60 × reposo/arrastre × glass/performance × oscuro/claro, arranque, optimización de luz de puntero en tarjetas e informe `docs/theme-glass-bench.md`).
-- **Próxima fase:** Fase 8 — Conectores (rama nueva `feat/connectors`; ver §9).
+- **Fase actual:** Fase 8 — Conectores (completada en la rama `feat/connectors`; pendiente de aprobación para integrarla).
+- **Última fase completada:** Fase 8 — Conectores (dos ejes Anclaje/Trazado, codo ajustable en recto, preview con el mismo router, resumen de grupo con el mismo router, Ajustes con Anclaje/Trazado y bench propio; ver §3 y §5).
+- **Próxima fase:** ninguna planificada. Queda pendiente de decisión de producto una fase aparte (rama nueva) para optimizar Rendimiento con muchas tarjetas; no se toca ahora porque debe seguir visualmente idéntico a `main` (§2 y §5 de Fase 7).
 - **Estado de arranque:** `mode` por defecto `'glass'`; si no hay WebGL2 se cae a `'performance'`.
-- **Rama de trabajo:** `feat/theme-global-glass`, creada desde `main` y rebasada sobre `c9b62bc`.
+- **Rama de trabajo:** `feat/connectors`, creada desde `feat/theme-global-glass` en `b7404c7` (el tema está completo y pusheado en `feat/theme-global-glass`).
   - La rama vieja `feat/theme-liquidglass` (intento con el kit sólo en tarjetas) queda como archivo; no se mergea.
   - La rama `feat/theme-glisse` está descartada (37 fps medidos).
   - La rama `feat/glass-bench` tiene el bench y su informe; no se mergea.
@@ -29,6 +29,8 @@
 - **Spawn de tarjeta:** sitio fijo encima del composer (sin dispersión aleatoria). En glass: muelles JS del kit (`stepSpring`/`SPRINGS`) sobre `translate`/`scale`/opacidad. En Rendimiento: `sg-deal` + `sg-glow` actuales.
 - **Animaciones:** muelles JS también en los nodos; el resto de gestos usa las animaciones nativas del kit.
 - **Ajustes incluye Hilos:** en la fase del tema, fila temporal `Hilos` (Anclado / Prototipo) para no perder la preferencia al quitar el control de la toolbar. En la fase de conectores se sustituye por `Anclaje` (Flotante / Anclado) y `Trazado` (Curvo / Recto).
+- **Conectores (Fase 8):** dos ejes independientes: `linkAnchor: 'anchored' | 'floating'` y `linkRoute: 'curved' | 'orthogonal'`; por defecto **Anclado + Curvo** y el trazado persistido que falte cae a `curved`. Migración `linkStyle: 'anclado' → anchored`, `'prototipo' → floating`. El codo (`Connection.elbow`, unidades de flujo respecto al centro por defecto, 0/ausente = centro) sólo existe en recto, sin fallback, con puertos opuestos y en conexiones manuales; handle en `EdgeLabelRenderer` visible en hover/selección, arrastre con estado local y escritura en el store al soltar (una entrada de historial, sin paso si no cambia). Si el destino queda detrás del lado de salida se cae a curvo (también en flotante con cajas solapadas). El resumen de grupo conserva el discontinuo, usa el mismo router y no hereda codo. En recto con puertos opuestos y hueco < 40 se reduce el `offset` a la mitad del hueco para no dibujar un escalón hacia atrás.
+- **Rendimiento con muchas tarjetas (decisión):** el bench de Fase 8 confirma que el coste de los conectores es despreciable; la caída de Rendimiento con 60 tarjetas sigue siendo su CSS heredado de `main`. Optimizarlo (quitar `backdrop-filter` de tarjetas o congelar el fondo animado) rompería la identidad visual exigida, así que se pospone a una fase/rama aparte cuando se decida cambiar ese requisito.
 - **Reglas del kit a respetar:** un solo contexto WebGL2; `live` prohibido (fondo estático en glass); el snapshot no ve filtros CSS, sombras, `::before/::after`, gradientes cónicos, máscaras, rotación ni otros canvas; vidrio en controles y paneles planos para layout; `GlassDialog` no es scroll box; importar por ruta (`@/components/liquid-glass/glass-dialog`, etc.), no por `index.ts`.
 
 ## 3. Fases
@@ -45,7 +47,7 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 | 5 | Diálogos, menús, paleta y paneles | Completada |
 | 6 | Limpieza (data-style, SVG #liquid, restos) | Completada |
 | 7 | Bench y cierre del tema | Completada |
-| 8 | Conectores (rama `feat/connectors`) | Pendiente |
+| 8 | Conectores (rama `feat/connectors`) | Completada |
 
 ### Fase 0 — Base
 
@@ -164,6 +166,15 @@ Nueve fases (0–8). Se implementa **una fase por turno**, se actualiza este arc
 ### Fase 8 — Conectores (rama nueva `feat/connectors`, después del tema)
 
 Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), `getSmoothStepPath`, fallback a curvo en conexiones hacia atrás, codo ajustable con `centerX`/`centerY` y `EdgeLabelRenderer`, Ajustes con Anclaje/Trazado, bench propio.
+- **Resultado (2026-12-21):**
+  - Store y tipos: `linkAnchor: 'anchored' | 'floating'` y `linkRoute: 'curved' | 'orthogonal'` (por defecto Anclado + Curvo), `setLinkAnchor`/`setLinkRoute`, `Connection.elbow?` y `setConnectionElbow` (redondea, `0 → undefined`, no toca historial si no cambia). `merge` migra `linkStyle` viejo (`anclado → anchored`, `prototipo → floating`), descarta `linkStyle` y valida ambos ejes; si falta `linkRoute` queda `curved`.
+  - `ThreadEdge.tsx`: anclado+curvo usa `BezierEdge`; flotante+curvo, Q del prototipo; anclado+recto, `getSmoothStepPath` con los handles guardados; flotante+recto elige lados por eje dominante y usa `getSmoothStepPath`. Si el destino queda detrás del lado de salida (o las cajas flotantes se solapan), cae a curvo. En recto con puertos opuestos y hueco < 40 el `offset` se limita a la mitad del hueco (sin escalón hacia atrás); `borderRadius` 8; `centerX`/`centerY` = centro por defecto + `elbow`.
+  - Codo: handle sólo en recto, sin fallback, puertos opuestos (L↔R, T↔B) y fuera de resumen/lazos, renderizado en `EdgeLabelRenderer` (`--elbow-x/y/scale`), visible en hover/selección/`focus-visible`; arrastre con captura de puntero, `stopPropagation`, estado local y escritura en el store al soltar; se cancela con `pointercancel`. La vista previa (`PrototypeConnectionLine`) usa el mismo router en los dos trazados. El resumen de grupo conserva el discontinuo, usa el mismo router y no hereda codo (`elbow: 0` forzado en `buildBoardEdges`); `onConnect`/`defaultEdgeOptions` fijan `data: { elbow: 0, summary: false }`.
+  - Ajustes: Anclaje (Flotante / Anclado) y Trazado (Curvo / Recto) con dos `GlassTabs` en glass y `.seg` en Rendimiento; la toolbar no lleva control de hilos.
+  - Verificado en navegador (dev, CDP/Edge): arrastre de codo, no-op/undo/redo e historial, las 4 combinaciones, fallbacks, previews, resumen discontinuo sin codo, Ajustes en glass y Rendimiento, migración de `linkStyle` viejo y capturas claro/oscuro.
+  - Exe release recompilado con `npx tauri build --no-bundle` (`StoryGraph-liquid-glass.exe`, 9.673.728 bytes; `src-tauri/Cargo.toml` revertido) y bench real en `docs/theme-glass-bench.md` (anexo Fase 8; 3 repeticiones, mediana): glass oscuro 6/20/60 curvo y recto+codo a 60 fps en reposo, arrastre de tarjeta y arrastre de codo (p95 16,8–17,0 ms, 0 frames lentos); glass claro 60 recto 60 fps reposo/arrastre; Rendimiento 6/20 a 60 fps; Rendimiento 60 curvo 48,8 reposo / 44,6 arrastre y recto+codo 48,7 / 43,6 / 46,6 con p95 33,4 ms y 4–6 frames lentos; casos especiales (25 nodos, grupo plegado, pareja pegada, Start vertical, zoom 0,341, selección, resumen discontinuo) a 60 fps en ambos modos. 1 solo WebGL2 en glass (0 en Rendimiento), 0 `live`; 114 filas válidas y 24/24 filas de codo con cambio de trazado.
+  - El coste del router recto y del codo es despreciable; la caída de Rendimiento con 60 tarjetas sigue siendo su CSS heredado de `main` (no los conectores) y su optimización queda pospuesta a otra rama/fase (§2).
+  - Build OK: JS 1.086,13 kB (353,50 gzip), CSS 135,70 kB (23,28 gzip). Lint sin errores (sólo avisos preexistentes del kit/App).
 
 ## 4. Protocolo de trabajo por fase
 
@@ -186,6 +197,7 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 | 2026-12-18 | 5 | Diálogos (`GlassDialog`/`GlassModal`/`glass-dialogs.tsx`), menú contextual con `GlassMenu`, paleta con `GlassInput`, Ajustes con `GlassTabs` y paneles planos; ramas Rendimiento y diálogos nativos intactos; verificado en navegador en ambos modos y temas | `1d0000f` |
 | 2026-12-18 | 6 | Limpieza: fuera `[data-style='liquid']`, SVG `#liquid`/`.liquid-filter` y sección liquid de `App.css`; `prism-border` condicional y `card-shine` sólo Rendimiento; CSS muerto y referencias §7 al día; verificado en navegador (ambos modos) y build OK | `ade5589` |
 | 2026-12-21 | 7 | Exe release y bench real 6/20/60 × reposo/arrastre × modos/temas en `docs/theme-glass-bench.md`; optimización de luz de puntero en tarjetas (`pointerViews`/`pointerLight`), 1 solo WebGL2, cero `live`; glass ~60 fps reposo y ~54 con 60 arrastrando; Rendimiento con 60 ~31–33 fps por CSS heredado (documentado, sin cambiar aspecto); arranque medido | `ceb2e5f` |
+| 2026-12-21 | 8 | Conectores: dos ejes (`linkAnchor`/`linkRoute`, default Anclado+Curvo), 4 routers con `getSmoothStepPath` y fallback a curvo, codo ajustable (`Connection.elbow` + handle `EdgeLabelRenderer`), preview y resumen con el mismo router, Ajustes con Anclaje/Trazado; migración de `linkStyle`; verificado en navegador y bench real en anexo Fase 8 (glass 6/20/60 a 60 fps también con recto+codo; Rendimiento 6/20 a 60 y 60 con CSS heredado ~44–49; casos 60; coste de conectores despreciable; optimización de Rendimiento pospuesta) | `—` |
 
 ## 6. Cómo retomar tras una interrupción
 
@@ -199,10 +211,10 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
 - Repo: `D:\SteamLibrary\apps git\nodewriter clon` (remoto `https://github.com/SebastianVK/Nodewriterclon.git`).
 - App: React 19 + `@xyflow/react` 12 + zustand 5 + Dexie; Vite 8; Tauri 2 (sin plugin npm de Tauri en `package.json`, sólo CLI en devDeps).
 - CSS: `src/index.css` (tokens `:root`, `[data-theme='dark']`, `[data-mode='glass']` planos y `color-scheme`), `src/App.css` (base de Rendimiento + overrides/ajustes `[data-mode='glass']` al final), `src/lg.css` (Tailwind del kit, importado en `main.tsx`).
-- JSX clave: `src/App.tsx` (toolbar ~3050, `SettingsModal` ~1869, backdrop ~3533), `src/CardNode.tsx`, `src/GroupNode.tsx`, `src/IdeaComposer.tsx`, `src/ThreadEdge.tsx`, `src/glass-dialogs.tsx`, `src/store.ts` (`theme`, `mode`, `linkStyle`; persist con descarte de `style` viejo), `src/types.ts` (`Connection` ~18).
+- JSX clave: `src/App.tsx` (toolbar ~3050, `SettingsModal` ~1871, `toEdge`/`buildBoardEdges` ~195, backdrop ~3533), `src/CardNode.tsx`, `src/GroupNode.tsx`, `src/IdeaComposer.tsx`, `src/ThreadEdge.tsx` (router de aristas, codo y `PrototypeConnectionLine`), `src/glass-dialogs.tsx`, `src/store.ts` (`theme`, `mode`, `linkAnchor`, `linkRoute`, `setConnectionElbow`; persist con migración de `style`/`linkStyle` viejos), `src/types.ts` (`Connection` con `elbow?`, `LinkAnchor`, `LinkRoute`).
 - Exes de prueba: `D:\SteamLibrary\apps git\storygraph-builds\`. Todos comparten `com.sebastianvk.storygraph` y perfil WebView2 → mismo localStorage; ejecutar de uno en uno. Abren con demo sembrada (START + “La llamada” + “El cruce”); para resetear: `localStorage.clear()` + reload.
-- Bench (temp): `D:\Usuarios\Hp\AppData\Local\Temp\opencode\` → `cdp-eval.mjs`, `drag-fps.mjs`, `ab-glass.mjs`, `expr-idle-fps.js`, `expr-nodes.js`, `expr-setup.js`, `expr-reset.js`, `click-point.ps1`, `focus-app.ps1`, `capture-existing.ps1`, `shot-window.ps1`; Fase 7: `bench-startup.ps1`, `bench-app.mjs`, `diag-perf.mjs`, `diag-drag.mjs`, `diag-drag2.mjs`, `diag-metrics.mjs`, `diag-script.mjs`, `prep-startup.mjs`, `bench-phase7-raw.json`, `bench-phase7-raw2.json`.
-- Informe de bench: `docs/theme-glass-bench.md` (Fase 7). Exe de prueba: `StoryGraph-liquid-glass.exe`; la referencia de `main` se compiló en un worktree temporal (`StoryGraph-main-ref.exe`) y se eliminó tras medirla.
+- Bench (temp): `D:\Usuarios\Hp\AppData\Local\Temp\opencode\` → `cdp-eval.mjs`, `drag-fps.mjs`, `ab-glass.mjs`, `expr-idle-fps.js`, `expr-nodes.js`, `expr-setup.js`, `expr-reset.js`, `click-point.ps1`, `focus-app.ps1`, `capture-existing.ps1`, `shot-window.ps1`; Fase 7: `bench-startup.ps1`, `bench-app.mjs`, `diag-perf.mjs`, `diag-drag.mjs`, `diag-drag2.mjs`, `diag-metrics.mjs`, `diag-script.mjs`, `prep-startup.mjs`, `bench-phase7-raw.json`, `bench-phase7-raw2.json`; Fase 8: `bench-phase8.mjs`, `bench-phase8-raw.json`, `sg-cdp.mjs`, `test-routing.mjs`, `test-elbow-drag.mjs`, `test-migration.mjs`, `test-visual.mjs`.
+- Informe de bench: `docs/theme-glass-bench.md` (Fase 7 + anexo Fase 8). Exe de prueba: `StoryGraph-liquid-glass.exe` (recompilado en Fase 8); la referencia de `main` se compiló en un worktree temporal (`StoryGraph-main-ref.exe`) y se eliminó tras medirla.
 - La ventana debe estar al frente y el clic ser real; `Page.bringToFront` no basta (si no, WebView baja a 30 fps).
 - Equipo: i5-8265U, 1366×768 (área 1366×728), dpr 1, 60 Hz, WebView2 158, Rust 1.98, Node 22.23.
 - No tocar: `.agents/skills/glisse/`, `Brainstorming Canvas.zip`, `bench-results.json`.
@@ -214,20 +226,26 @@ Ver §9 para la especificación. Resumen: dos ejes (`linkAnchor`, `linkRoute`), 
   - glass: 6 y 20 tarjetas 60 fps reposo / 59,5–60 arrastre; 60 tarjetas 60 reposo / ~54 arrastre en oscuro y claro.
   - Rendimiento: 6 y 20 tarjetas 55–60 fps; 60 tarjetas ~31–33 fps (reposo y arrastre) por el `backdrop-filter` de cada tarjeta sobre el fondo animado heredado de `main`.
   - 1 solo contexto WebGL2 en glass (0 en Rendimiento), cero `live`; 12/26/66 hosts y canvas en glass con 6/20/60 tarjetas.
+- Bench Fase 8 (exe release recompilado, `docs/theme-glass-bench.md` anexo Fase 8, mediana de 3):
+  - glass oscuro 6/20/60: curvo y recto+codo a 60 fps en reposo, arrastre de tarjeta y arrastre de codo (p95 16,8–17,0 ms, 0 frames lentos); glass claro 60 recto a 60 fps en reposo y arrastre (sin codo en el control).
+  - Rendimiento oscuro 6/20: curvo y recto+codo a 60 fps (reposo, arrastre y codo). Rendimiento 60: curvo 48,8 reposo / 44,6 arrastre; recto+codo 48,7 / 43,6 / 46,6, p95 33,4 ms y 4–6 frames lentos en ambos trazados: el coste del router y del codo es despreciable; el límite es el CSS heredado de `main` (en Fase 7 dio 31–34 fps con la misma hoja; variación de entorno/GPU).
+  - Casos especiales (25 nodos, grupo plegado con resumen discontinuo sin codo, pareja pegada, Start vertical con codo, zoom 0,341, tarjeta seleccionada): 60 fps en ambos modos; 19 aristas rectas, 18 handles. 1 solo WebGL2 en glass (0 en Rendimiento), 0 `live`; hosts listos 11/25/65 de 12/26/66 en glass y 29/30 en casos; 114 filas válidas, 24/24 de codo con cambio de trazado, 0 modales.
 - 6 tarjetas (bench previo, exe, ventana al frente, CDP rAF + clic real):
   - Kit `GlassCard` (sin `live`, fondo animado apagado): 60,5 fps reposo; 60,4/59,6 fps arrastrando; 0 frames lentos.
   - glisse: ~37 fps reposo/arrastre; descartado.
 - Bench sintético: `blur` 60 fps con 20 y 60 tarjetas; `liquid` (SVG) 60 fps con 20 y 37–53 con 60; glisse 5–10 fps con 20 y ~1,9 con 60.
 - `live` del kit: repintaba la página cada frame (~480 s de CPU del renderer); prohibido.
-- Pendiente de medir: nada del alcance del tema; cubierto por Fase 7.
+- Pendiente de medir: nada del alcance del tema ni de conectores; cubierto por Fases 7 y 8.
 
 ## 9. Especificación de conectores (Fase 8)
+
+> Estado: implementado y verificado en Fase 8 (rama `feat/connectors`); se conserva la especificación como referencia.
 
 - **Dos ejes:** `linkAnchor: 'anchored' | 'floating'` (actual anclado/prototipo) y `linkRoute: 'curved' | 'orthogonal'`. Sustituyen a `linkStyle`.
 - **Migración:** `anclado → anchored`, `prototipo → floating`; `route` por defecto `curved`. Default global: **Anclado + Curvo**.
 - **Combinaciones:** anclado+curvo = `BezierEdge` actual; flotante+curvo = Q del prototipo actual; anclado+recto = `getSmoothStepPath` con posiciones de handles guardados; flotante+recto = lado elegido hacia el otro nodo (eje dominante) y `getSmoothStepPath`.
 - **`getSmoothStepPath`** (de `@xyflow/system`): ya redondea los quiebres con `Q` (`borderRadius`, `offset`) y acepta `centerX`/`centerY` y `stepPosition` (por defecto 0.5). `centerX`/`centerY` sólo aplican con puertos opuestos (L↔R, T↔B).
-- **Hacia atrás:** si el destino queda detrás del lado de salida, esa arista cae a curvo. (Sólo puede pasar en anclado; en flotante el lado se elige mirando al destino.)
+- **Hacia atrás:** si el destino queda detrás del lado de salida, esa arista cae a curvo (en anclado con puertos fijos; en flotante puede pasar si las cajas se solapan y el lado elegido queda de espaldas al destino).
 - **Codo ajustable:** `Connection.elbow?: number` (offset en unidades de flujo respecto al centro por defecto; 0 para conexiones viejas). `toEdge`/`buildBoardEdges` lo pasan en `data` del `Edge`. Handle en el punto medio del segmento libre; sólo en recto, sin fallback y con puertos opuestos; visible en hover/selección. Implementación con `EdgeLabelRenderer`, captura de puntero, `stopPropagation`, estado local durante el arrastre y escritura en el store al soltar (una entrada de historial). No se muestra en L, mismo lado, lazo ni fallback.
 - **Preview de arrastre:** mismo router que la arista final; `PrototypeConnectionLine` pasa a cubrir ambos trazados.
 - **Resumen de grupo:** conserva el discontinuo; mismo router.

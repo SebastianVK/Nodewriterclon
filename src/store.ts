@@ -8,6 +8,8 @@ import type {
   CodexType,
   Connection,
   Group,
+  LinkAnchor,
+  LinkRoute,
   Project,
   Revision,
 } from './types';
@@ -56,7 +58,6 @@ export function runHistoryBatch(fn: () => void): void {
   }
 }
 
-export type LinkStyle = 'anclado' | 'prototipo';
 /** Modo visual de la app: kit Liquid glass o vidrio CSS ligero (Rendimiento). */
 export type DisplayMode = 'glass' | 'performance';
 
@@ -65,8 +66,10 @@ interface StoryState {
   currentId: string | null;
   theme: 'dark' | 'light';
   mode: DisplayMode;
-  /** Dibujo de las aristas del tablero: anclado a handles o estilo prototipo. */
-  linkStyle: LinkStyle;
+  /** Anclaje de las aristas: a los handles guardados o al borde que mira al otro nodo. */
+  linkAnchor: LinkAnchor;
+  /** Trazado de las aristas: curvo (bezier/Q) o recto (escalonado). */
+  linkRoute: LinkRoute;
   past: HistoryEntry[];
   future: HistoryEntry[];
 
@@ -97,6 +100,8 @@ interface StoryState {
   ) => Connection | null;
   insertCardInto: (connectionId: string, cardId: string) => void;
   deleteConnection: (id: string) => void;
+  /** Ajusta el codo de una conexión (offset respecto al centro; 0 lo devuelve al centro). */
+  setConnectionElbow: (id: string, elbow: number) => void;
 
   addGroup: (x: number, y: number) => Group | null;
   /** Crea un grupo que envuelve las tarjetas indicadas (solo tarjetas sin grupo). */
@@ -117,7 +122,8 @@ interface StoryState {
 
   toggleTheme: () => void;
   setMode: (mode: DisplayMode) => void;
-  setLinkStyle: (linkStyle: LinkStyle) => void;
+  setLinkAnchor: (linkAnchor: LinkAnchor) => void;
+  setLinkRoute: (linkRoute: LinkRoute) => void;
 
   undo: () => void;
   redo: () => void;
@@ -281,7 +287,8 @@ export const useStore = create<StoryState>()(
       theme: 'dark',
       // Por defecto Liquid glass; se cae a Rendimiento si no hay WebGL2.
       mode: 'glass',
-      linkStyle: 'anclado',
+      linkAnchor: 'anchored',
+      linkRoute: 'curved',
       past: [],
       future: [],
 
@@ -505,6 +512,25 @@ export const useStore = create<StoryState>()(
       deleteConnection: (id) =>
         set((s) => withCurrent(s, (p) => ({ connections: p.connections.filter((cn) => cn.id !== id) }))),
 
+      setConnectionElbow: (id, elbow) => {
+        const s = get();
+        const p = currentProject(s);
+        if (!p) return;
+        const cn = p.connections.find((c) => c.id === id);
+        if (!cn) return;
+        const next = Number.isFinite(elbow) ? Math.round(elbow) : 0;
+        const normalized = next === 0 ? undefined : next;
+        // Sin cambio real: no se toca `projects` (no crea paso de historial).
+        if ((cn.elbow ?? 0) === (normalized ?? 0)) return;
+        set((st) =>
+          withCurrent(st, (pr) => ({
+            connections: pr.connections.map((c) =>
+              c.id === id ? { ...c, elbow: normalized } : c,
+            ),
+          })),
+        );
+      },
+
       addGroup: (x, y) => {
         const group: Group = {
           id: uid(),
@@ -651,7 +677,9 @@ export const useStore = create<StoryState>()(
 
       setMode: (mode) => set({ mode }),
 
-      setLinkStyle: (linkStyle) => set({ linkStyle }),
+      setLinkAnchor: (linkAnchor) => set({ linkAnchor }),
+
+      setLinkRoute: (linkRoute) => set({ linkRoute }),
 
       undo: () => {
         const s = get();
@@ -686,7 +714,8 @@ export const useStore = create<StoryState>()(
         currentId: s.currentId,
         theme: s.theme,
         mode: s.mode,
-        linkStyle: s.linkStyle,
+        linkAnchor: s.linkAnchor,
+        linkRoute: s.linkRoute,
       }),
       merge: (persisted, current) => {
         const p = persisted as unknown as Record<string, unknown>;
@@ -694,6 +723,21 @@ export const useStore = create<StoryState>()(
           // `style` (Normal/Liquid) es del modelo viejo: se ignora y se quita.
           const rest: Record<string, unknown> = { ...p };
           delete rest.style;
+          // Migra el antiguo eje único `linkStyle` (anclado/prototipo) a
+          // `linkAnchor` + `linkRoute` (trazado curvo por defecto).
+          if ('linkStyle' in rest) {
+            const legacy = rest.linkStyle;
+            delete rest.linkStyle;
+            if (rest.linkAnchor === undefined) {
+              rest.linkAnchor = legacy === 'prototipo' ? 'floating' : 'anchored';
+            }
+          }
+          if (rest.linkAnchor !== 'anchored' && rest.linkAnchor !== 'floating') {
+            rest.linkAnchor = 'anchored';
+          }
+          if (rest.linkRoute !== 'curved' && rest.linkRoute !== 'orthogonal') {
+            rest.linkRoute = 'curved';
+          }
           return { ...current, ...rest } as StoryState;
         }
         // Migra formato v1 (proyecto único) al formato multiproyecto.

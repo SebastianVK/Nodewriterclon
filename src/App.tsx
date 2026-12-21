@@ -198,7 +198,7 @@ function toEdge(
   id: string,
   sourceHandle?: string | null,
   targetHandle?: string | null,
-  options?: { hidden?: boolean; summary?: boolean },
+  options?: { hidden?: boolean; summary?: boolean; elbow?: number },
 ): Edge {
   const summary = options?.summary === true;
   return {
@@ -213,6 +213,7 @@ function toEdge(
     selectable: !summary,
     deletable: !summary,
     className: summary ? 'edge-summary' : undefined,
+    data: { elbow: options?.elbow ?? 0, summary },
   };
 }
 
@@ -246,6 +247,9 @@ function buildBoardEdges(project: Project, selectedIds?: Set<string>): Edge[] {
     edges.push({
       ...toEdge(source, target, summary ? `${SUMMARY_PREFIX}${key}` : cn.id, cn.sourceHandle, cn.targetHandle, {
         summary,
+        // El resumen no tiene handle de codo: no hereda el desplazamiento de
+        // la conexión interna (si no, quedaría torcido sin forma de ajustarlo).
+        elbow: summary ? 0 : (cn.elbow ?? 0),
       }),
       selected: !summary && (selectedIds?.has(cn.id) ?? false),
     });
@@ -1871,8 +1875,10 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
   const toggleTheme = useStore((s) => s.toggleTheme);
   const mode = useStore((s) => s.mode);
   const setMode = useStore((s) => s.setMode);
-  const linkStyle = useStore((s) => s.linkStyle);
-  const setLinkStyle = useStore((s) => s.setLinkStyle);
+  const linkAnchor = useStore((s) => s.linkAnchor);
+  const setLinkAnchor = useStore((s) => s.setLinkAnchor);
+  const linkRoute = useStore((s) => s.linkRoute);
+  const setLinkRoute = useStore((s) => s.setLinkRoute);
 
   useEffect(() => {
     if (mode === 'glass') return;
@@ -1930,17 +1936,32 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             Liquid glass usa el kit completo; Rendimiento usa el vidrio CSS ligero con fondo animado.
           </p>
           <div className="settings-row">
-            <span className="field-label">Hilos</span>
+            <span className="field-label">Anclaje</span>
             <GlassTabs
-              aria-label="Estilo de hilos"
+              aria-label="Anclaje de las conexiones"
               size="sm"
               options={[
-                { value: 'anclado', label: 'Anclado' },
-                { value: 'prototipo', label: 'Prototipo' },
+                { value: 'floating', label: 'Flotante' },
+                { value: 'anchored', label: 'Anclado' },
               ]}
-              value={linkStyle}
+              value={linkAnchor}
               onValueChange={(v) => {
-                if (v !== linkStyle) setLinkStyle(v);
+                if (v !== linkAnchor) setLinkAnchor(v);
+              }}
+            />
+          </div>
+          <div className="settings-row">
+            <span className="field-label">Trazado</span>
+            <GlassTabs
+              aria-label="Trazado de las conexiones"
+              size="sm"
+              options={[
+                { value: 'curved', label: 'Curvo' },
+                { value: 'orthogonal', label: 'Recto' },
+              ]}
+              value={linkRoute}
+              onValueChange={(v) => {
+                if (v !== linkRoute) setLinkRoute(v);
               }}
             />
           </div>
@@ -2022,27 +2043,52 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
             Liquid glass usa el kit completo; Rendimiento usa el vidrio CSS ligero con fondo animado.
           </p>
           <div className="settings-row">
-            <span className="field-label">Hilos</span>
-            <div className="seg" role="group" aria-label="Estilo de hilos">
+            <span className="field-label">Anclaje</span>
+            <div className="seg" role="group" aria-label="Anclaje de las conexiones">
               <span
                 className="seg-thumb"
-                style={{ transform: `translateX(${linkStyle === 'prototipo' ? 100 : 0}%)` }}
+                style={{ transform: `translateX(${linkAnchor === 'anchored' ? 100 : 0}%)` }}
               />
               <button
                 type="button"
-                className={linkStyle === 'anclado' ? 'on' : ''}
-                aria-pressed={linkStyle === 'anclado'}
-                onClick={() => setLinkStyle('anclado')}
+                className={linkAnchor === 'floating' ? 'on' : ''}
+                aria-pressed={linkAnchor === 'floating'}
+                onClick={() => setLinkAnchor('floating')}
               >
-                Anclado
+                Flotante
               </button>
               <button
                 type="button"
-                className={linkStyle === 'prototipo' ? 'on' : ''}
-                aria-pressed={linkStyle === 'prototipo'}
-                onClick={() => setLinkStyle('prototipo')}
+                className={linkAnchor === 'anchored' ? 'on' : ''}
+                aria-pressed={linkAnchor === 'anchored'}
+                onClick={() => setLinkAnchor('anchored')}
               >
-                Prototipo
+                Anclado
+              </button>
+            </div>
+          </div>
+          <div className="settings-row">
+            <span className="field-label">Trazado</span>
+            <div className="seg" role="group" aria-label="Trazado de las conexiones">
+              <span
+                className="seg-thumb"
+                style={{ transform: `translateX(${linkRoute === 'orthogonal' ? 100 : 0}%)` }}
+              />
+              <button
+                type="button"
+                className={linkRoute === 'curved' ? 'on' : ''}
+                aria-pressed={linkRoute === 'curved'}
+                onClick={() => setLinkRoute('curved')}
+              >
+                Curvo
+              </button>
+              <button
+                type="button"
+                className={linkRoute === 'orthogonal' ? 'on' : ''}
+                aria-pressed={linkRoute === 'orthogonal'}
+                onClick={() => setLinkRoute('orthogonal')}
+              >
+                Recto
               </button>
             </div>
           </div>
@@ -2120,7 +2166,6 @@ function Board({ projectId }: { projectId: string }) {
   const theme = useStore((s) => s.theme);
   const toggleTheme = useStore((s) => s.toggleTheme);
   const mode = useStore((s) => s.mode);
-  const linkStyle = useStore((s) => s.linkStyle);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const undo = useStore((s) => s.undo);
@@ -2445,7 +2490,18 @@ function Board({ projectId }: { projectId: string }) {
       const created = addConnection(source, target, params.sourceHandle, params.targetHandle);
       if (created) {
         setEdges((eds) =>
-          addEdge({ ...params, id: created.id, type: 'thread', sourceHandle: params.sourceHandle, targetHandle: params.targetHandle, animated: true }, eds),
+          addEdge(
+            {
+              ...params,
+              id: created.id,
+              type: 'thread',
+              sourceHandle: params.sourceHandle,
+              targetHandle: params.targetHandle,
+              animated: true,
+              data: { elbow: 0, summary: false },
+            },
+            eds,
+          ),
         );
       }
     },
@@ -3343,7 +3399,7 @@ function Board({ projectId }: { projectId: string }) {
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        connectionLineComponent={linkStyle === 'prototipo' ? PrototypeConnectionLine : undefined}
+        connectionLineComponent={PrototypeConnectionLine}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
@@ -3383,7 +3439,7 @@ function Board({ projectId }: { projectId: string }) {
           setCtx(null);
           altDragRef.current = e.altKey && node.type === 'card';
         }}
-        defaultEdgeOptions={{ type: 'thread', animated: true }}
+        defaultEdgeOptions={{ type: 'thread', animated: true, data: { elbow: 0, summary: false } }}
         deleteKeyCode={['Backspace', 'Delete']}
         selectionKeyCode="Shift"
         multiSelectionKeyCode={['Meta', 'Control', 'Shift']}

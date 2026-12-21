@@ -1057,6 +1057,67 @@ label.field-label {
   }
 }
 
+/* Codo ajustable de las conexiones rectas: punto medio del segmento libre. */
+.edge-elbow-handle {
+  --elbow-scale: 0.8;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--panel);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--rule), 0 2px 8px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) translate(var(--elbow-x, 0px), var(--elbow-y, 0px))
+    scale(var(--elbow-scale));
+  transition: opacity 120ms ease, transform 120ms ease;
+  touch-action: none;
+  z-index: 6;
+}
+
+.edge-elbow-handle.visible,
+.edge-elbow-handle.dragging {
+  opacity: 1;
+  pointer-events: all;
+  --elbow-scale: 1;
+}
+
+.edge-elbow-handle:hover,
+.edge-elbow-handle.dragging {
+  --elbow-scale: 1.18;
+}
+
+.edge-elbow-handle:active {
+  --elbow-scale: 1.05;
+}
+
+.edge-elbow-handle.dragging {
+  /* Durante el arrastre la posición debe seguir al puntero sin suavizado. */
+  transition: opacity 120ms ease;
+}
+
+.edge-elbow-handle:focus-visible {
+  opacity: 1;
+  pointer-events: all;
+  --elbow-scale: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-mode='glass'] .edge-elbow-handle {
+  box-shadow: 0 0 0 1px var(--rule), 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-elbow-handle {
+    transition: none;
+  }
+}
+
 /* ============ nodo grupo ============ */
 
 .group-node {

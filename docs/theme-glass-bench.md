@@ -190,3 +190,114 @@ Scripts usados (temporales, fuera del repo):
 `focus-app.ps1`, `click-point.ps1`, `prep-startup.mjs`, `build-main-ref.ps1`.
 El exe de prueba es
 `D:\SteamLibrary\apps git\storygraph-builds\StoryGraph-liquid-glass.exe`.
+
+---
+
+# Anexo Fase 8 — Conectores
+
+Medición de la Fase 8 (rama `feat/connectors`) sobre el ejecutable real de Tauri
+recompilado (`StoryGraph-liquid-glass.exe`, release, 9.673.728 bytes), ventana
+al frente y clic real. Fecha: 2026-12-21. Mismo equipo y método que la Fase 7;
+3 repeticiones por celda, mediana.
+
+## Método
+
+- Tarjetas 6 / 20 / 60 (Start + tarjetas normales) con conexiones horizontales
+  R→L y una arista dedicada `bench-elbow` que cruza dos filas (puertos opuestos
+  y hacia delante) para medir el arrastre del codo con un segmento vertical
+  visible: 5 / 17 / 55 aristas en total. En **curvo** no llevan codo; en **recto**
+  todas llevan codo (patrón ±8…14 unidades de flujo) y la dedicada empieza en 0.
+  *Fit View* en cada celda; zoom resultante 1,42 / 0,68 / 0,40.
+- Reposo: 2 s de `requestAnimationFrame` descartando el primer frame.
+- Arrastre de tarjeta: 45 pasos reales por CDP (16 ms entre pasos, ~40 px
+  verticales con vaivén horizontal ±12 px) sobre una tarjeta normal de la
+  cuadrícula; el desplazamiento se acotó para que a zoom 0,4 la tarjeta no
+  salte de fila ni se suelte sobre otra tarjeta/conexión.
+- Arrastre de codo: 20 pasos reales por CDP sobre el handle de `bench-elbow`
+  (12 unidades de flujo en el eje del codo; ~4,8 px a zoom 0,4 y ~17 px a 1,42),
+  con el estado local y la escritura en el store de la app. En las 8 celdas
+  rectas con codo (glass y Rendimiento oscuro 6/20/60 y casos; el control claro
+  60 sólo mide reposo y arrastre) las 24 filas de codo (3 por celda) tuvieron
+  `changed=true` y ninguna se omitió; 0 filas omitidas en total (114 filas:
+  45 reposo + 45 arrastre + 24 codo) y ningún modal abierto.
+- Casos especiales: proyecto de 25 nodos (24 tarjetas visibles + 1 grupo
+  plegado): cuadrícula de 20, pareja pegada (hueco ≈4 unidades de flujo),
+  cápsula Start con arista vertical B→T y codo 8, grupo plegado con 2 tarjetas
+  ocultas y arista resumen discontinua, zoom 0,341 (*Fit View* + 2 *Zoom Out*) y
+  tarjeta «Origen resumen» seleccionada. 19 aristas rectas y 18 handles de codo:
+  la arista resumen `summary:case-src->group-case-group` mide
+  `stroke-dasharray: 4px, 6px`, es recta (`L`) y no tiene handle.
+- Metadatos comprobados en todas las celdas: `modal=false`; 1 contexto WebGL2
+  y 0 canvas en Rendimiento; glass 11/25/65 hosts listos de 12/26/66 (el
+  `GlassTabs` de la toolbar no marca `data-glass-ready`, como en Fase 7),
+  canvas 12/26/66, contextos 2D 47–48 / 86 / 199; casos glass 29/30 hosts, 30
+  canvas y 111 contextos 2D. `hasFocus=true` y `visibilityState='visible'` en
+  todas las celdas salvo el registro inicial de `glass/6/ortogonal`, tomado
+  antes del primer evento real de ratón de esa celda (`hasFocus=false`; sus 3
+  repeticiones midieron 60 fps y p95 16,8 ms).
+- Nota de método: dos tandas previas del guion se descartaron por fallos del
+  propio banco de pruebas (el codo de la fila superior quedaba tapado por la
+  toolbar flotante y el clic abría Ajustes; un arrastre de 99 px soltaba la
+  tarjeta sobre una conexión y abría el diálogo de insertar). Los datos de abajo
+  son de la tanda corregida, sin modales ni omisiones.
+
+## Resultados (mediana de 3)
+
+`fps` = frames / intervalo; `p95` = percentil 95 del frame time; `lentos` =
+frames > 33,4 ms.
+
+| modo | tema | tarjetas | trazado | reposo fps | p95 ms | lentos | arrastre fps | p95 ms | lentos | codo fps | p95 ms | lentos |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| glass | oscuro | 6 | curvo | 60 | 17,0 | 0 | 60 | 17,0 | 0 | — | — | — |
+| glass | oscuro | 6 | recto + codo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | 60 | 16,8 | 0 |
+| glass | oscuro | 20 | curvo | 60 | 17,0 | 0 | 60 | 17,0 | 0 | — | — | — |
+| glass | oscuro | 20 | recto + codo | 60 | 17,0 | 0 | 60 | 17,0 | 0 | 60 | 17,0 | 0 |
+| glass | oscuro | 60 | curvo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | — | — | — |
+| glass | oscuro | 60 | recto + codo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | 60 | 16,8 | 0 |
+| glass | claro | 60 | recto + codo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | — | — | — |
+| Rendimiento | oscuro | 6 | curvo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | — | — | — |
+| Rendimiento | oscuro | 6 | recto + codo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | 60 | 16,8 | 0 |
+| Rendimiento | oscuro | 20 | curvo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | — | — | — |
+| Rendimiento | oscuro | 20 | recto + codo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | 60 | 16,8 | 0 |
+| Rendimiento | oscuro | 60 | curvo | 48,8 | 33,4 | 6 | 44,6 | 33,4 | 4 | — | — | — |
+| Rendimiento | oscuro | 60 | recto + codo | 48,7 | 33,4 | 6 | 43,6 | 33,4 | 6 | 46,6 | 33,4 | 4 |
+| glass casos | oscuro | 25 | recto + codo | 60 | 17,0 | 0 | 60 | 17,0 | 0 | 60 | 17,0 | 0 |
+| Rendimiento casos | oscuro | 25 | recto + codo | 60 | 16,8 | 0 | 60 | 16,8 | 0 | 60 | 16,8 | 0 |
+
+Repeticiones individuales relevantes (fps):
+
+- glass 60 curvo: reposo 60/60/60; arrastre 59,5/60/60.
+- glass 60 recto: reposo 60/60/60; arrastre 59,5/60/60; codo 60/60/60.
+- Rendimiento 60 curvo: reposo 50,3/48,4/48,8; arrastre 44,3/44,6/45,1.
+- Rendimiento 60 recto: reposo 48,3/48,7/48,8; arrastre 43,1/43,6/43,9;
+  codo 46,1/46,6/48,4.
+
+## Lectura
+
+- **Coste de los conectores despreciable:** en glass 6/20/60 (y claro 60) y
+  Rendimiento 6/20, curvo, recto+codo y arrastre de codo quedan en 60 fps con
+  p95 16,8–17 ms y 0 frames lentos. Con 60 tarjetas en Rendimiento, recto+codo
+  no empeora frente a curvo (reposo 48,7 vs 48,8; arrastre 43,6 vs 44,6; codo
+  46,6; diferencias ≤1 fps y p95 33,4 ms en ambos). El límite con 60 tarjetas
+  en Rendimiento sigue siendo el mismo CSS heredado de `main` documentado en
+  Fase 7 (`backdrop-filter` por tarjeta sobre el fondo animado), no el router
+  de aristas ni el codo.
+- **Diferencia absoluta con la Fase 7:** Rendimiento 60 dio 31–34 fps en la
+  Fase 7 y 44–49 ahora con la misma hoja de estilos sin tocar; es variación del
+  entorno/GPU entre sesiones. Dentro de esta tanda, glass 60 va a 60 fps sin
+  frames lentos y Rendimiento 60 pierde frames (p95 33,4 ms, 4–6 lentos) tanto
+  en curvo como en recto.
+- **Casos especiales:** ambos modos a 60 fps con 25 nodos, zoom 0,341, tarjeta
+  seleccionada, pareja pegada (offset reducido a la mitad del hueco), cápsula
+  Start con codo vertical, grupo plegado con arista resumen discontinua y recta;
+  19 aristas rectas, 18 handles (el resumen no tiene) y ningún modal abierto.
+- **Decisión:** se mantiene el CSS de Rendimiento intacto para conservar la
+  identidad visual de `main`; optimizarlo (quitar `backdrop-filter` de las
+  tarjetas o congelar el fondo animado) queda pospuesto a una fase/rama aparte.
+
+## Reproducción
+
+Scripts temporales (fuera del repo):
+`D:\Usuarios\Hp\AppData\Local\Temp\opencode\bench-phase8.mjs`,
+`bench-phase8-raw.json`, `bench-phase8-log.txt`, `focus-app.ps1`,
+`click-point.ps1`; exe `StoryGraph-liquid-glass.exe`.
