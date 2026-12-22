@@ -1057,6 +1057,71 @@ label.field-label {
   }
 }
 
+/* Modo glass: la arista es una línea lisa (sin guiones) y un pulso neón
+   recorre el trazado de origen a destino con ease-in-out. El resumen de grupo
+   conserva su discontinuo. El pulso sólo se monta en glass; en Rendimiento
+   quedan las reglas heredadas de arriba. */
+[data-mode='glass'] .board .react-flow__edge.animated path.react-flow__edge-path {
+  stroke-dasharray: none;
+  animation: none;
+}
+
+[data-mode='glass'] .board .react-flow__edge path.sg-edge-pulse {
+  stroke: #f4fffe;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 12 100;
+  stroke-dashoffset: 12;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px rgba(37, 191, 178, 0.95))
+    drop-shadow(0 0 8px rgba(138, 118, 255, 0.6));
+  animation:
+    sg-edge-pulse-move 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite,
+    sg-edge-pulse-fade 3.6s ease-in-out infinite;
+  animation-delay: var(--sg-edge-delay, 0s);
+}
+
+[data-mode='glass'][data-theme='light'] .board .react-flow__edge path.sg-edge-pulse {
+  stroke: #ffffff;
+  filter: drop-shadow(0 0 2px rgba(37, 191, 178, 1))
+    drop-shadow(0 0 6px rgba(90, 69, 214, 0.55))
+    drop-shadow(0 0 1px rgba(20, 90, 110, 0.5));
+}
+
+@keyframes sg-edge-pulse-move {
+  0%,
+  8% {
+    stroke-dashoffset: 12;
+  }
+  64%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes sg-edge-pulse-fade {
+  0%,
+  5% {
+    opacity: 0;
+  }
+  14%,
+  60% {
+    opacity: 1;
+  }
+  72%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-mode='glass'] .board .react-flow__edge path.sg-edge-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
 /* Codo ajustable de las conexiones rectas: punto medio del segmento libre. */
 .edge-elbow-handle {
   --elbow-scale: 0.8;

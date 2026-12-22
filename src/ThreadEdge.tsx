@@ -8,7 +8,6 @@ import {
 } from 'react';
 import {
   BaseEdge,
-  BezierEdge,
   EdgeLabelRenderer,
   Position,
   getBezierPath,
@@ -274,6 +273,68 @@ function edgeData(props: EdgeProps): { elbow: number; summary: boolean } {
   };
 }
 
+/* Desfase estable por arista para que los pulsos no vayan todos en sincronía. */
+function pulseDelay(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return (hash % 36) / 10;
+}
+
+interface EdgePathProps {
+  edge: EdgeProps;
+  path: string;
+}
+
+/* Línea base + pulso neón en glass. En Rendimiento no se monta el pulso ni se
+   toca el CSS heredado (el discontinuo animado sigue igual que en main). */
+function EdgePath({ edge, path }: EdgePathProps) {
+  const glass = useStore((s) => s.mode === 'glass');
+  const { summary } = edgeData(edge);
+  const pulse = glass && !summary;
+
+  return (
+    <>
+      <BaseEdge
+        id={edge.id}
+        path={path}
+        label={edge.label}
+        labelStyle={edge.labelStyle}
+        labelShowBg={edge.labelShowBg}
+        labelBgStyle={edge.labelBgStyle}
+        labelBgPadding={edge.labelBgPadding}
+        labelBgBorderRadius={edge.labelBgBorderRadius}
+        markerEnd={edge.markerEnd}
+        markerStart={edge.markerStart}
+        style={edge.style}
+        interactionWidth={edge.interactionWidth}
+      />
+      {pulse && (
+        <path
+          className="sg-edge-pulse"
+          d={path}
+          pathLength={100}
+          fill="none"
+          aria-hidden="true"
+          style={{ '--sg-edge-delay': `${pulseDelay(edge.id)}s` } as CSSProperties}
+        />
+      )}
+    </>
+  );
+}
+
+function CurvedEdge(props: EdgeProps) {
+  const [path] = getBezierPath({
+    sourceX: props.sourceX,
+    sourceY: props.sourceY,
+    sourcePosition: props.sourcePosition,
+    targetX: props.targetX,
+    targetY: props.targetY,
+    targetPosition: props.targetPosition,
+    curvature: props.pathOptions?.curvature,
+  });
+  return <EdgePath edge={props} path={path} />;
+}
+
 function belongsToOwnHandle(target: EventTarget | null, edgeId: string): boolean {
   if (!(target instanceof Element)) return false;
   const handle = target.closest('.edge-elbow-handle');
@@ -385,14 +446,7 @@ function OrthogonalEdge({
           setHovered(false);
         }}
       >
-        <BaseEdge
-          id={edge.id}
-          path={geo.path}
-          markerEnd={edge.markerEnd}
-          markerStart={edge.markerStart}
-          style={edge.style}
-          interactionWidth={edge.interactionWidth}
-        />
+        <EdgePath edge={edge} path={geo.path} />
       </g>
       {canElbow && (
         <EdgeLabelRenderer>
@@ -438,30 +492,21 @@ function FloatingCurvedEdge(props: EdgeProps) {
   const sourceNode = useInternalNode(props.source);
   const targetNode = useInternalNode(props.target);
 
-  if (!sourceNode || !targetNode) return <BezierEdge {...props} />;
+  if (!sourceNode || !targetNode) return <CurvedEdge {...props} />;
 
   const sc = centerOf(boxOf(sourceNode));
   const tc = centerOf(boxOf(targetNode));
   const p1 = anchorOf(sourceNode, tc.x, tc.y);
   const p2 = anchorOf(targetNode, sc.x, sc.y);
 
-  return (
-    <BaseEdge
-      id={props.id}
-      path={threadPath(p1, p2)}
-      markerEnd={props.markerEnd}
-      markerStart={props.markerStart}
-      style={props.style}
-      interactionWidth={props.interactionWidth}
-    />
-  );
+  return <EdgePath edge={props} path={threadPath(p1, p2)} />;
 }
 
 function FloatingOrthogonalEdge(props: EdgeProps) {
   const sourceNode = useInternalNode(props.source);
   const targetNode = useInternalNode(props.target);
 
-  if (!sourceNode || !targetNode) return <BezierEdge {...props} />;
+  if (!sourceNode || !targetNode) return <CurvedEdge {...props} />;
 
   const sc = centerOf(boxOf(sourceNode));
   const tc = centerOf(boxOf(targetNode));
@@ -500,7 +545,7 @@ function AnchoredOrthogonalEdge(props: EdgeProps) {
       props.targetY,
     )
   ) {
-    return <BezierEdge {...props} />;
+    return <CurvedEdge {...props} />;
   }
   const { elbow, summary } = edgeData(props);
 
@@ -617,7 +662,7 @@ function ThreadEdge(props: EdgeProps) {
   const linkAnchor = useStore((s) => s.linkAnchor);
   const linkRoute = useStore((s) => s.linkRoute);
   if (linkRoute === 'curved') {
-    return linkAnchor === 'floating' ? <FloatingCurvedEdge {...props} /> : <BezierEdge {...props} />;
+    return linkAnchor === 'floating' ? <FloatingCurvedEdge {...props} /> : <CurvedEdge {...props} />;
   }
   return linkAnchor === 'floating' ? (
     <FloatingOrthogonalEdge {...props} />
