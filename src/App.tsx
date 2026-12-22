@@ -123,10 +123,6 @@ import { collectImgIds, getImages, isImageFile, putImage, resolveImgRefs } from 
 
 const nodeTypes = { card: CardNode, group: GroupNode };
 const edgeTypes = { thread: ThreadEdge };
-const THEME_TABS = [
-  { value: 'light', label: 'Claro' },
-  { value: 'dark', label: 'Oscuro' },
-] as const;
 const GROUP_COLLAPSED_WIDTH = 248;
 const GROUP_COLLAPSED_HEIGHT = 44;
 const SUMMARY_PREFIX = 'summary:';
@@ -2164,7 +2160,6 @@ function Board({ projectId }: { projectId: string }) {
   const deleteGroup = useStore((s) => s.deleteGroup);
   const ungroupAll = useStore((s) => s.ungroupAll);
   const theme = useStore((s) => s.theme);
-  const toggleTheme = useStore((s) => s.toggleTheme);
   const mode = useStore((s) => s.mode);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
@@ -3284,15 +3279,6 @@ function Board({ projectId }: { projectId: string }) {
                 <Redo2 size={18} />
               </GlassButtonGroupItem>
             </GlassButtonGroup>
-            <GlassTabs
-              aria-label="Tema"
-              size="md"
-              value={theme}
-              onValueChange={(next) => {
-                if (next !== theme) toggleTheme();
-              }}
-              options={THEME_TABS}
-            />
             <GlassButtonGroup material="clear" size="md" aria-label="Utilidades" className="toolbar-glass-group">
               <GlassButtonGroupItem
                 aria-label="Papelera"
@@ -3351,15 +3337,6 @@ function Board({ projectId }: { projectId: string }) {
             <button className="btn btn-icon" title="Rehacer (Ctrl+Shift+Z)" onClick={redo} disabled={!canRedo}>
               <Redo2 size={18} />
             </button>
-            <div className="seg" role="group" aria-label="Tema">
-              <span className="seg-thumb" style={{ transform: `translateX(${theme === 'dark' ? 100 : 0}%)` }} />
-              <button className={theme === 'light' ? 'on' : ''} onClick={() => theme === 'dark' && toggleTheme()}>
-                Claro
-              </button>
-              <button className={theme === 'dark' ? 'on' : ''} onClick={() => theme === 'light' && toggleTheme()}>
-                Oscuro
-              </button>
-            </div>
             <button className="btn btn-icon" title="Papelera" onClick={() => setTrashOpen(true)}>
               <Trash size={18} />
               {trashedCount > 0 && <span className="badge">{trashedCount}</span>}

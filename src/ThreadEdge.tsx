@@ -285,12 +285,11 @@ interface EdgePathProps {
   path: string;
 }
 
-/* Línea base + pulso neón en glass. En Rendimiento no se monta el pulso ni se
-   toca el CSS heredado (el discontinuo animado sigue igual que en main). */
+/* Línea base + pulso neón en ambos modos (el resumen de grupo no monta pulso
+   y conserva su discontinuo). */
 function EdgePath({ edge, path }: EdgePathProps) {
-  const glass = useStore((s) => s.mode === 'glass');
   const { summary } = edgeData(edge);
-  const pulse = glass && !summary;
+  const pulse = !summary;
 
   return (
     <>

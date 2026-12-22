@@ -1037,8 +1037,8 @@ label.field-label {
 }
 
 .board .react-flow__edge.animated path.react-flow__edge-path {
-  stroke-dasharray: 7 9;
-  animation: edgeflow 1s linear infinite;
+  stroke-dasharray: none;
+  animation: none;
 }
 
 .board .react-flow__edge.selected .react-flow__edge-path {
@@ -1051,22 +1051,10 @@ label.field-label {
   opacity: 0.62;
 }
 
-@keyframes edgeflow {
-  to {
-    stroke-dashoffset: -16;
-  }
-}
-
-/* Modo glass: la arista es una línea lisa (sin guiones) y un pulso neón
-   recorre el trazado de origen a destino con ease-in-out. El resumen de grupo
-   conserva su discontinuo. El pulso sólo se monta en glass; en Rendimiento
-   quedan las reglas heredadas de arriba. */
-[data-mode='glass'] .board .react-flow__edge.animated path.react-flow__edge-path {
-  stroke-dasharray: none;
-  animation: none;
-}
-
-[data-mode='glass'] .board .react-flow__edge path.sg-edge-pulse {
+/* Conectores en ambos modos: la arista es una línea lisa (sin guiones) y un
+   pulso neón recorre el trazado de origen a destino con ease-in-out. El
+   resumen de grupo conserva su discontinuo. */
+.board .react-flow__edge path.sg-edge-pulse {
   stroke: #f4fffe;
   stroke-width: 2.6;
   stroke-linecap: round;
@@ -1082,7 +1070,7 @@ label.field-label {
   animation-delay: var(--sg-edge-delay, 0s);
 }
 
-[data-mode='glass'][data-theme='light'] .board .react-flow__edge path.sg-edge-pulse {
+[data-theme='light'] .board .react-flow__edge path.sg-edge-pulse {
   stroke: #ffffff;
   filter: drop-shadow(0 0 2px rgba(37, 191, 178, 1))
     drop-shadow(0 0 6px rgba(90, 69, 214, 0.55))
@@ -1116,7 +1104,7 @@ label.field-label {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-mode='glass'] .board .react-flow__edge path.sg-edge-pulse {
+  .board .react-flow__edge path.sg-edge-pulse {
     animation: none;
     opacity: 0;
   }
