@@ -1,32 +1,54 @@
-# React + TypeScript + Vite
+# StoryGraph
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicación de escritorio para escribir historias con un tablero de nodos. Construida con React 19, TypeScript, Vite, React Flow (`@xyflow/react`), Zustand, Dexie y Tauri 2.
 
-Currently, two official plugins are available:
+Tiene dos modos visuales: **Liquid glass** (kit completo con WebGL2) y **Rendimiento** (vidrio CSS ligero), con variantes clara y oscura. Los conectores admiten anclaje Anclado/Flotante, trazado Curvo/Recto, codo ajustable y un pulso neón de origen a destino.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Desarrollo
 
-## React Compiler
+Requisitos: Node.js 22+, npm y Rust estable (para la app de escritorio).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev        # servidor web en http://localhost:5173
+npm run lint       # oxlint
+npm run build      # tsc -b + vite build
+npx tauri dev      # app de escritorio en desarrollo
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Compilar el ejecutable local (Windows)
+
+```bash
+npx tauri build --no-bundle
+```
+
+El binario queda en `src-tauri/target/release/storygraph.exe`. El comando reescribe `src-tauri/Cargo.toml` añadiendo `features = []`; revertir ese cambio antes de commitear (`git checkout -- src-tauri/Cargo.toml`).
+
+Para generar instaladores locales (MSI + NSIS):
+
+```bash
+npx tauri build
+```
+
+## Releases en GitHub
+
+El workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) compila la app en `windows-latest` y crea una GitHub Release con:
+
+- instalador NSIS (`StoryGraph_<versión>_x64-setup.exe`),
+- instalador MSI (`StoryGraph_<versión>_x64_en-US.msi`),
+- ejecutable portable (`StoryGraph_<versión>_x64-portable.exe`).
+
+Se dispara de dos formas:
+
+1. **Al pushear un tag `vX.Y.Z`** (recomendado):
+   ```bash
+   npm run version:bump -- X.Y.Z
+   git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
+   git commit -m "chore(release): vX.Y.Z"
+   git tag vX.Y.Z
+   git push origin <rama>
+   git push origin vX.Y.Z
+   ```
+2. **Manualmente** desde GitHub: *Actions → Release → Run workflow*. Usa la versión que ya esté en `src-tauri/tauri.conf.json` y crea/actualiza el tag `vX.Y.Z` si no existe.
+
+El workflow comprueba que `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` y `src-tauri/Cargo.lock` tengan la misma versión (`npm run version:check`) y que el tag coincida con ella antes de construir.

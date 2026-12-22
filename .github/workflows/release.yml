@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    name: Build y release (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Configurar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: 'src-tauri -> target'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Comprobar versión y tag
+        shell: bash
+        run: |
+          VERSION="$(node scripts/bump-version.mjs --check)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "::error::El tag ${GITHUB_REF_NAME} no coincide con la versión v${VERSION} de la app"
+            exit 1
+          fi
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Construir y publicar release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'StoryGraph v__VERSION__'
+          releaseBody: |
+            ## StoryGraph v__VERSION__
+
+            Aplicación de escritorio para escribir historias con un tablero de nodos.
+
+            ### Descargas (Windows x64)
+            - **Instalador NSIS** (`*_x64-setup.exe`): recomendado.
+            - **Instalador MSI** (`*_x64_en-US.msi`): para instalación/despliegue MSI.
+            - **Portable** (`*_x64-portable.exe`): ejecutable directo sin instalación.
+
+            Usa el runtime WebView2 (incluido en Windows 11; los instaladores lo instalan si falta).
+          releaseDraft: false
+          prerelease: false
+
+      - name: Añadir exe portable a la release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(node scripts/bump-version.mjs --check)"
+          cp src-tauri/target/release/storygraph.exe "StoryGraph_${VERSION}_x64-portable.exe"
+          gh release upload "v${VERSION}" "StoryGraph_${VERSION}_x64-portable.exe" --clobber
