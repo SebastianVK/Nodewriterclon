@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -8,7 +8,6 @@ import {
   useEdgesState,
   addEdge,
   useReactFlow,
-  useUpdateNodeInternals,
   ConnectionMode,
   type Connection as RFConnection,
   type Edge,
@@ -23,6 +22,28 @@ import ConfirmCardDropModal, { type CardDropAction } from './ConfirmCardDropModa
 import ConfirmDeleteConnectionsModal from './ConfirmDeleteConnectionsModal';
 import { IdeaComposer } from './IdeaComposer';
 import GraphView, { type GraphEndpoint } from './GraphView';
+import { getGlassEngine } from './components/liquid-glass/engine';
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  GlassButtonGroupSeparator,
+} from './components/liquid-glass/glass-button-group';
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogTitle,
+} from './components/liquid-glass/glass-dialog';
+import { GlassInput } from './components/liquid-glass/glass-input';
+import {
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuItem,
+  GlassMenuSeparator,
+  GlassMenuTrigger,
+} from './components/liquid-glass/glass-menu';
+import { GlassTabs } from './components/liquid-glass/glass-tabs';
+import { GlassDialogs, GlassModal, confirmAction, promptAction } from './glass-dialogs';
 import { currentProject, runHistoryBatch, useStore } from './store';
 import {
   CARD_COLORS,
@@ -80,6 +101,7 @@ import {
   Redo2,
   RotateCcw,
   Search,
+  Settings,
   SquarePen,
   Trash,
   Undo2,
@@ -172,7 +194,7 @@ function toEdge(
   id: string,
   sourceHandle?: string | null,
   targetHandle?: string | null,
-  options?: { hidden?: boolean; summary?: boolean },
+  options?: { hidden?: boolean; summary?: boolean; elbow?: number },
 ): Edge {
   const summary = options?.summary === true;
   return {
@@ -187,6 +209,7 @@ function toEdge(
     selectable: !summary,
     deletable: !summary,
     className: summary ? 'edge-summary' : undefined,
+    data: { elbow: options?.elbow ?? 0, summary },
   };
 }
 
@@ -220,6 +243,9 @@ function buildBoardEdges(project: Project, selectedIds?: Set<string>): Edge[] {
     edges.push({
       ...toEdge(source, target, summary ? `${SUMMARY_PREFIX}${key}` : cn.id, cn.sourceHandle, cn.targetHandle, {
         summary,
+        // El resumen no tiene handle de codo: no hereda el desplazamiento de
+        // la conexión interna (si no, quedaría torcido sin forma de ajustarlo).
+        elbow: summary ? 0 : (cn.elbow ?? 0),
       }),
       selected: !summary && (selectedIds?.has(cn.id) ?? false),
     });
@@ -287,6 +313,7 @@ function ProjectsPage() {
   const renameProject = useStore((s) => s.renameProject);
   const openProject = useStore((s) => s.openProject);
   const importProject = useStore((s) => s.importProject);
+  const mode = useStore((s) => s.mode);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState<(ParsedBackup & { images: BackupImage[] }) | null>(null);
@@ -371,9 +398,13 @@ function ProjectsPage() {
                       className="btn btn-icon btn-danger"
                       title="Eliminar proyecto"
                       onClick={() => {
-                        if (window.confirm(`¿Eliminar "${p.name}" con todo su contenido?`)) {
-                          deleteProject(p.id);
-                        }
+                        confirmAction({
+                          title: `¿Eliminar "${p.name}"?`,
+                          description: 'Se borrará el proyecto con todo su contenido.',
+                          plain: `¿Eliminar "${p.name}" con todo su contenido?`,
+                          confirmLabel: 'Eliminar',
+                          onConfirm: () => deleteProject(p.id),
+                        });
                       }}
                     >
                       <Trash size={15} />
@@ -384,7 +415,43 @@ function ProjectsPage() {
             );
           })}
         </ul>
-        {pending && (
+        {pending && mode === 'glass' && (
+          <GlassDialog open onOpenChange={(open) => { if (!open) setPending(null); }}>
+            <GlassDialogContent className="glass-dialog-pane glass-dialog-structured glass-dialog-medium">
+              <div className="glass-dialog-head">
+                <GlassDialogTitle>Importar proyecto</GlassDialogTitle>
+                <button type="button" className="glass-icon-btn" onClick={() => setPending(null)} title="Cerrar" aria-label="Cerrar">
+                  <X size={17} />
+                </button>
+              </div>
+              <div className="glass-dialog-body">
+                <p><strong>{pending.name}</strong></p>
+                <p className="muted">
+                  Origen: {pending.kind === 'nodewriter' ? 'NodeWriter' : 'StoryGraph (backup completo)'}
+                </p>
+                <ul className="seq-list">
+                  <li>{pending.counts.cards} tarjeta{pending.counts.cards === 1 ? '' : 's'}</li>
+                  <li>{pending.counts.connections} conexiones</li>
+                  <li>{pending.counts.groups} grupos · {pending.counts.codex} entradas codex · {pending.counts.revisions} revisiones</li>
+                  {pending.images.length > 0 && (
+                    <li>{pending.images.length} imagen{pending.images.length === 1 ? '' : 'es'}</li>
+                  )}
+                </ul>
+                <p className="muted">Se creará como proyecto nuevo con ids frescos. Tus proyectos existentes no se modifican.</p>
+              </div>
+              <div className="glass-dialog-actions">
+                <GlassDialogClose variant="quiet">Cancelar</GlassDialogClose>
+                <GlassDialogClose
+                  variant="solid"
+                  onClick={() => { importProject(pending.project, pending.images); setPending(null); }}
+                >
+                  Importar
+                </GlassDialogClose>
+              </div>
+            </GlassDialogContent>
+          </GlassDialog>
+        )}
+        {pending && mode !== 'glass' && (
           <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setPending(null); }}>
             <div className="modal" onClick={(e) => e.stopPropagation()}>
               <div className="modal-header">
@@ -454,6 +521,8 @@ function CardEditor({
   const trashCard = useStore((s) => s.trashCard);
   const setCardGroup = useStore((s) => s.setCardGroup);
   const saveRevision = useStore((s) => s.saveRevision);
+  const mode = useStore((s) => s.mode);
+  const glass = mode === 'glass';
 
   const [title, setTitle] = useState(card?.title ?? '');
   const [summary, setSummary] = useState(card?.summary ?? '');
@@ -577,35 +646,32 @@ function CardEditor({
     if (parts.length) insertMd(parts.join('\n\n'));
   }
 
-  return (
-    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) done(); }}>
-      <div
-        className={`modal card-editor-modal${focus ? ' focus' : ''}`}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-            e.preventDefault();
-            done();
-          }
-        }}
-      >
-        <div className="modal-header">
-          <h2>Editar tarjeta</h2>
-          <span>
-            <button
-              className="btn btn-icon"
-              title={focus ? 'Salir del modo concentración' : 'Modo concentración'}
-              onClick={() => setFocus((v) => !v)}
-            >
-              {focus ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-            </button>{' '}
-            <button className="btn btn-icon" onClick={done} title="Guardar y cerrar">
-              <X size={18} />
-            </button>
-          </span>
-        </div>
-        <div className="modal-body">
-          {!focus && (
+  const editorKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      done();
+    }
+  };
+  const editorHeader = (
+    <div className="modal-header">
+      {glass ? <GlassDialogTitle>Editar tarjeta</GlassDialogTitle> : <h2>Editar tarjeta</h2>}
+      <span>
+        <button
+          className="btn btn-icon"
+          title={focus ? 'Salir del modo concentración' : 'Modo concentración'}
+          onClick={() => setFocus((v) => !v)}
+        >
+          {focus ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+        </button>{' '}
+        <button className="btn btn-icon" onClick={done} title="Guardar y cerrar">
+          <X size={18} />
+        </button>
+      </span>
+    </div>
+  );
+  const editorBody = (
+    <div className="modal-body">
+      {!focus && (
             <>
               <label className="field-label">Título</label>
               <input
@@ -784,8 +850,16 @@ function CardEditor({
               className="btn btn-icon"
               title="Insertar imagen desde URL"
               onClick={() => {
-                const u = window.prompt('URL de la imagen (http/https):');
-                if (u && u.trim()) insertMd(`![imagen](${u.trim()})`);
+                promptAction({
+                  title: 'Insertar imagen desde URL',
+                  label: 'URL de la imagen (http/https):',
+                  plain: 'URL de la imagen (http/https):',
+                  placeholder: 'https://…',
+                  confirmLabel: 'Insertar',
+                  onSubmit: (u) => {
+                    if (u && u.trim()) insertMd(`![imagen](${u.trim()})`);
+                  },
+                });
               }}
             >
               <ImagePlus size={16} />
@@ -828,7 +902,9 @@ function CardEditor({
             }}
           />
         </div>
-        <div className="modal-footer">
+  );
+  const editorFooter = (
+    <div className="modal-footer">
           {!focus && (
             <span className="footer-actions">
               {inFlow && (
@@ -880,21 +956,47 @@ function CardEditor({
           <button className="btn btn-secondary" onClick={onClose}>Cancelar</button>
           <button className="btn btn-primary" onClick={done}>Guardar</button>
         </div>
-        {showRevisions && (
-          <RevisionsModal
-            cardId={card.id}
-            onClose={() => setShowRevisions(false)}
-            onRestored={() => {
-              const fresh = currentProject(useStore.getState())?.cards.find((c) => c.id === card.id);
-              if (fresh) {
-                setTitle(fresh.title);
-                setSummary(fresh.summary);
-                setContent(fresh.content);
-              }
-              onChanged();
-            }}
-          />
-        )}
+  );
+  const editorRevisions = showRevisions ? (
+    <RevisionsModal
+      cardId={card.id}
+      onClose={() => setShowRevisions(false)}
+      onRestored={() => {
+        const fresh = currentProject(useStore.getState())?.cards.find((c) => c.id === card.id);
+        if (fresh) {
+          setTitle(fresh.title);
+          setSummary(fresh.summary);
+          setContent(fresh.content);
+        }
+        onChanged();
+      }}
+    />
+  ) : null;
+  if (glass) {
+    return (
+      <GlassModal
+        onClose={done}
+        onKeyDown={editorKeyDown}
+        className={`glass-dialog-wide glass-editor-pane${focus ? ' glass-editor-focus' : ''}`}
+      >
+        {editorHeader}
+        {editorBody}
+        {editorFooter}
+        {editorRevisions}
+      </GlassModal>
+    );
+  }
+  return (
+    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) done(); }}>
+      <div
+        className={`modal card-editor-modal${focus ? ' focus' : ''}`}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={editorKeyDown}
+      >
+        {editorHeader}
+        {editorBody}
+        {editorFooter}
+        {editorRevisions}
       </div>
     </div>
   );
@@ -917,8 +1019,73 @@ function RevisionsModal({
     [allRevisions, cardId],
   );
   const restoreRevision = useStore((s) => s.restoreRevision);
+  const mode = useStore((s) => s.mode);
   const [selectedId, setSelectedId] = useState<string | null>(revisions[0]?.id ?? null);
   const selected = revisions.find((r) => r.id === selectedId) ?? null;
+
+  const layout = (
+    <div className="revision-layout">
+      <div className="revision-list">
+        {revisions.length === 0 && (
+          <p className="muted">Sin versiones aún: aparecen al guardar cambios.</p>
+        )}
+        {revisions.map((r) => (
+          <button
+            key={r.id}
+            className={`revision-row${r.id === selectedId ? ' active' : ''}`}
+            onClick={() => setSelectedId(r.id)}
+          >
+            <span>{relativeTime(r.createdAt)}</span>
+            <span className="muted">{(r.content || r.summary || '').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Vacío'}</span>
+          </button>
+        ))}
+      </div>
+      <div className="revision-detail">
+        {selected ? (
+          <>
+            <div className="revision-content">{selected.content || <em>Vacío</em>}</div>
+            <button
+              className="btn btn-primary revision-restore"
+              onClick={() => {
+                confirmAction({
+                  title: '¿Restaurar esta versión?',
+                  description: 'La actual se guarda primero en el historial.',
+                  plain: '¿Restaurar esta versión? La actual se guarda primero en el historial.',
+                  confirmLabel: 'Restaurar',
+                  onConfirm: () => {
+                    restoreRevision(cardId, selected.id);
+                    onRestored();
+                    onClose();
+                  },
+                });
+              }}
+            >
+              Restaurar esta versión
+            </button>
+          </>
+        ) : (
+          <p className="muted">Elige una versión para verla.</p>
+        )}
+      </div>
+    </div>
+  );
+
+  if (mode === 'glass') {
+    return (
+      <GlassModal
+        onClose={onClose}
+        className="glass-dialog-pane glass-dialog-structured glass-dialog-wide glass-dialog-revisions"
+      >
+        <div className="glass-dialog-head">
+          <GlassDialogTitle>Historial de revisiones</GlassDialogTitle>
+          <button type="button" className="glass-icon-btn" onClick={onClose} aria-label="Cerrar">
+            <X size={17} />
+          </button>
+        </div>
+        {layout}
+      </GlassModal>
+    );
+  }
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
@@ -927,44 +1094,7 @@ function RevisionsModal({
           <h2>Historial de revisiones</h2>
           <button className="btn btn-icon" onClick={onClose}>✕</button>
         </div>
-        <div className="revision-layout">
-          <div className="revision-list">
-            {revisions.length === 0 && (
-              <p className="muted">Sin versiones aún: aparecen al guardar cambios.</p>
-            )}
-            {revisions.map((r) => (
-              <button
-                key={r.id}
-                className={`revision-row${r.id === selectedId ? ' active' : ''}`}
-                onClick={() => setSelectedId(r.id)}
-              >
-                <span>{relativeTime(r.createdAt)}</span>
-                <span className="muted">{(r.content || r.summary || '').replace(/\s+/g, ' ').trim().slice(0, 90) || 'Vacío'}</span>
-              </button>
-            ))}
-          </div>
-          <div className="revision-detail">
-            {selected ? (
-              <>
-                <div className="revision-content">{selected.content || <em>Vacío</em>}</div>
-                <button
-                  className="btn btn-primary"
-                  onClick={() => {
-                    if (window.confirm('¿Restaurar esta versión? La actual se guarda primero en el historial.')) {
-                      restoreRevision(cardId, selected.id);
-                      onRestored();
-                      onClose();
-                    }
-                  }}
-                >
-                  Restaurar esta versión
-                </button>
-              </>
-            ) : (
-              <p className="muted">Elige una versión para verla.</p>
-            )}
-          </div>
-        </div>
+        {layout}
       </div>
     </div>
   );
@@ -985,6 +1115,7 @@ function CodexModal({
   const addCodex = useStore((s) => s.addCodex);
   const updateCodex = useStore((s) => s.updateCodex);
   const deleteCodex = useStore((s) => s.deleteCodex);
+  const mode = useStore((s) => s.mode);
   const [filter, setFilter] = useState<'all' | CodexType>('all');
   const [selectedId, setSelectedId] = useState<string | null>(initialId ?? project?.codex[0]?.id ?? null);
   const [name, setName] = useState('');
@@ -1030,13 +1161,7 @@ function CodexModal({
     }
   }
 
-  return (
-    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal codex-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>Codex de historia</h2>
-          <button className="btn btn-icon" onClick={onClose}>✕</button>
-        </div>
+  const layout = (
         <div className="codex-layout">
           <div className="codex-list">
             <div className="codex-filters">
@@ -1196,10 +1321,15 @@ function CodexModal({
                   className="btn btn-icon btn-danger"
                   title="Eliminar entrada"
                   onClick={() => {
-                    if (window.confirm(`¿Eliminar "${codexLabel(selected)}"?`)) {
-                      deleteCodex(selected.id);
-                      setSelectedId(null);
-                    }
+                    confirmAction({
+                      title: `¿Eliminar "${codexLabel(selected)}"?`,
+                      plain: `¿Eliminar "${codexLabel(selected)}"?`,
+                      confirmLabel: 'Eliminar',
+                      onConfirm: () => {
+                        deleteCodex(selected.id);
+                        setSelectedId(null);
+                      },
+                    });
                   }}
                 >
                   <Trash size={16} />
@@ -1213,6 +1343,33 @@ function CodexModal({
             )}
           </div>
         </div>
+  );
+
+  if (mode === 'glass') {
+    return (
+      <GlassModal
+        onClose={onClose}
+        className="glass-dialog-pane glass-dialog-structured glass-dialog-xwide glass-dialog-codex"
+      >
+        <div className="glass-dialog-head">
+          <GlassDialogTitle>Codex de historia</GlassDialogTitle>
+          <button type="button" className="glass-icon-btn" onClick={onClose} aria-label="Cerrar">
+            <X size={17} />
+          </button>
+        </div>
+        {layout}
+      </GlassModal>
+    );
+  }
+
+  return (
+    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal codex-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>Codex de historia</h2>
+          <button className="btn btn-icon" onClick={onClose}>✕</button>
+        </div>
+        {layout}
       </div>
     </div>
   );
@@ -1225,36 +1382,29 @@ function TrashPanel({ onClose, onRestored }: { onClose: () => void; onRestored: 
   const restoreCard = useStore((s) => s.restoreCard);
   const deleteCardForever = useStore((s) => s.deleteCardForever);
   const emptyTrash = useStore((s) => s.emptyTrash);
+  const mode = useStore((s) => s.mode);
   const trashed = useMemo(
     () => (project?.cards ?? []).filter((c) => c.deletedAt),
     [project],
   );
 
-  return (
-    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal trash-modal" onClick={(e) => e.stopPropagation()}>
-      <div className="modal-header">
-        <h2>Papelera</h2>
-        <button className="btn btn-icon" onClick={onClose} title="Cerrar">
-          <X size={18} />
-        </button>
-      </div>
-      <div className="modal-body">
-        <p className="trash-note">
-          Las tarjetas eliminadas se guardan {TRASH_RETENTION_DAYS} días antes de borrarse del todo. (En local no se auto-borran).
-        </p>
-        {trashed.length === 0 && <p className="trash-empty">La papelera está vacía.</p>}
-        <ul className="trash-list">
-          {trashed.map((c) => (
-            <li key={c.id} className="trash-row">
-              <span className="trash-row-dot" style={{ background: c.color }} />
-              <div className="trash-row-info">
-                <span className="trash-row-label">{cardLabel(c)}</span>
-                <span className="trash-row-meta">
-                  Eliminada {c.deletedAt ? new Date(c.deletedAt).toLocaleDateString('es-ES') : ''}
-                </span>
-              </div>
-              <div className="trash-row-actions">
+  const body = (
+    <>
+      <p className="trash-note">
+        Las tarjetas eliminadas se guardan {TRASH_RETENTION_DAYS} días antes de borrarse del todo. (En local no se auto-borran).
+      </p>
+      {trashed.length === 0 && <p className="trash-empty">La papelera está vacía.</p>}
+      <ul className="trash-list">
+        {trashed.map((c) => (
+          <li key={c.id} className="trash-row">
+            <span className="trash-row-dot" style={{ background: c.color }} />
+            <div className="trash-row-info">
+              <span className="trash-row-label">{cardLabel(c)}</span>
+              <span className="trash-row-meta">
+                Eliminada {c.deletedAt ? new Date(c.deletedAt).toLocaleDateString('es-ES') : ''}
+              </span>
+            </div>
+            <div className="trash-row-actions">
               <button
                 className="btn btn-icon"
                 title="Restaurar"
@@ -1266,28 +1416,76 @@ function TrashPanel({ onClose, onRestored }: { onClose: () => void; onRestored: 
                 className="btn btn-icon btn-danger"
                 title="Borrar para siempre"
                 onClick={() => {
-                  if (window.confirm(`¿Borrar "${cardLabel(c)}" para siempre?`)) deleteCardForever(c.id);
+                  confirmAction({
+                    title: `¿Borrar "${cardLabel(c)}" para siempre?`,
+                    plain: `¿Borrar "${cardLabel(c)}" para siempre?`,
+                    confirmLabel: 'Borrar',
+                    onConfirm: () => deleteCardForever(c.id),
+                  });
                 }}
               >
                 <Trash size={16} />
               </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="modal-footer">
-        <button
-          className="btn btn-danger trash-empty-btn"
-          disabled={trashed.length === 0}
-          onClick={() => {
-            if (window.confirm(`¿Vaciar la papelera (${trashed.length})? No se puede deshacer.`)) emptyTrash();
-          }}
-        >
-          Vaciar papelera
-        </button>
-        <button className="btn btn-secondary" onClick={onClose}>Cerrar</button>
-      </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+
+  const emptyButton = (
+    <button
+      className="btn btn-danger trash-empty-btn"
+      disabled={trashed.length === 0}
+      onClick={() => {
+        confirmAction({
+          title: `¿Vaciar la papelera (${trashed.length})?`,
+          description: 'No se puede deshacer.',
+          plain: `¿Vaciar la papelera (${trashed.length})? No se puede deshacer.`,
+          confirmLabel: 'Vaciar',
+          onConfirm: () => emptyTrash(),
+        });
+      }}
+    >
+      Vaciar papelera
+    </button>
+  );
+
+  if (mode === 'glass') {
+    return (
+      <GlassModal
+        onClose={onClose}
+        className="glass-dialog-pane glass-dialog-structured glass-dialog-medium glass-dialog-trash"
+      >
+        <div className="glass-dialog-head">
+          <GlassDialogTitle>Papelera</GlassDialogTitle>
+          <button type="button" className="glass-icon-btn" onClick={onClose} aria-label="Cerrar">
+            <X size={17} />
+          </button>
+        </div>
+        <div className="glass-dialog-body trash-body">{body}</div>
+        <div className="glass-dialog-actions">
+          {emptyButton}
+          <button className="btn btn-secondary" onClick={onClose}>Cerrar</button>
+        </div>
+      </GlassModal>
+    );
+  }
+
+  return (
+    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal trash-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>Papelera</h2>
+          <button className="btn btn-icon" onClick={onClose} title="Cerrar">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="modal-body">{body}</div>
+        <div className="modal-footer">
+          {emptyButton}
+          <button className="btn btn-secondary" onClick={onClose}>Cerrar</button>
+        </div>
       </div>
     </div>
   );
@@ -1309,6 +1507,7 @@ function SearchPalette({
   onClearTags: () => void;
 }) {
   const project = useStore((s) => currentProject(s));
+  const mode = useStore((s) => s.mode);
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const cards = useMemo(() => project?.cards.filter((c) => !c.deletedAt && c.type !== 'start') ?? [], [project]);
@@ -1336,17 +1535,75 @@ function SearchPalette({
     onClose();
   }
 
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, results.length - 1)); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
+    if (e.key === 'Enter' && results[idx]) go(results[idx].id);
+    if (e.key === 'Escape') onClose();
+  };
+
+  const tagsRow = allTags.length > 0 && (
+    <div className="palette-tags">
+      {allTags.map((t) => (
+        <button
+          key={t}
+          type="button"
+          className={`palette-tag${activeTags.includes(t) ? ' active' : ''}`}
+          onClick={() => onToggleTag(t)}
+        >
+          {t}
+        </button>
+      ))}
+      {activeTags.length > 0 && (
+        <button type="button" className="palette-clear" onClick={onClearTags}>
+          Limpiar ✕
+        </button>
+      )}
+    </div>
+  );
+
+  const resultsList = (
+    <div className="palette-results">
+      {results.length === 0 && <p className="muted">Sin resultados</p>}
+      {results.map((c, i) => (
+        <button
+          key={c.id}
+          type="button"
+          className={`palette-row${i === idx ? ' active' : ''}`}
+          onMouseEnter={() => setIdx(i)}
+          onClick={() => go(c.id)}
+        >
+          <span className="mention-dot" style={{ background: c.color }} />
+          {cardLabel(c)}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === 'glass') {
+    return (
+      <GlassModal onClose={onClose} onKeyDown={onKeyDown} className="glass-palette-pane">
+        <GlassInput
+          autoFocus
+          className="w-full"
+          start={<Search size={17} />}
+          placeholder="Buscar por título, contenido o etiqueta…"
+          value={q}
+          onValueChange={setQ}
+          clearLabel="Limpiar búsqueda"
+        />
+        {tagsRow}
+        {resultsList}
+      </GlassModal>
+    );
+  }
+
   return (
     <div className="modal-overlay palette-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div
         className="palette"
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, results.length - 1)); }
-          if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
-          if (e.key === 'Enter' && results[idx]) go(results[idx].id);
-          if (e.key === 'Escape') onClose();
-        }}
+        onKeyDown={onKeyDown}
       >
         <div className="palette-input-row">
           <Search size={17} />
@@ -1359,40 +1616,8 @@ function SearchPalette({
           />
           <kbd className="palette-hint">Esc</kbd>
         </div>
-        {allTags.length > 0 && (
-          <div className="palette-tags">
-            {allTags.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`palette-tag${activeTags.includes(t) ? ' active' : ''}`}
-                onClick={() => onToggleTag(t)}
-              >
-                {t}
-              </button>
-            ))}
-            {activeTags.length > 0 && (
-              <button type="button" className="palette-clear" onClick={onClearTags}>
-                Limpiar ✕
-              </button>
-            )}
-          </div>
-        )}
-        <div className="palette-results">
-          {results.length === 0 && <p className="muted">Sin resultados</p>}
-          {results.map((c, i) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`palette-row${i === idx ? ' active' : ''}`}
-              onMouseEnter={() => setIdx(i)}
-              onClick={() => go(c.id)}
-            >
-              <span className="mention-dot" style={{ background: c.color }} />
-              {cardLabel(c)}
-            </button>
-          ))}
-        </div>
+        {tagsRow}
+        {resultsList}
       </div>
     </div>
   );
@@ -1402,6 +1627,7 @@ function SearchPalette({
 
 function ExportModal({ onClose }: { onClose: () => void }) {
   const project = useStore((s) => currentProject(s));
+  const mode = useStore((s) => s.mode);
   const [tab, setTab] = useState<'preview' | 'sequence' | 'export'>('preview');
   const [withSummaries, setWithSummaries] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1447,25 +1673,8 @@ function ExportModal({ onClose }: { onClose: () => void }) {
     }
   }
 
-  return (
-    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal export-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>Vista previa y exportación — {project.name}</h2>
-          <button className="btn btn-icon" onClick={onClose}>✕</button>
-        </div>
-        <div className="export-tabs">
-          {(['preview', 'sequence', 'export'] as const).map((t) => (
-            <button
-              key={t}
-              className={`export-tab${tab === t ? ' active' : ''}`}
-              onClick={() => setTab(t)}
-            >
-              {t === 'preview' ? 'Vista previa' : t === 'sequence' ? 'Secuencia' : 'Exportar'}
-            </button>
-          ))}
-        </div>
-        <div className="modal-body">
+  const bodyContent = (
+    <>
           {body.length === 0 && (
             <p className="muted">Aún no hay tarjetas en el flujo: conecta alguna al nodo Start.</p>
           )}
@@ -1536,7 +1745,58 @@ function ExportModal({ onClose }: { onClose: () => void }) {
               </div>
             </>
           )}
+        </>
+  );
+
+  if (mode === 'glass') {
+    return (
+      <GlassModal
+        onClose={onClose}
+        className="glass-dialog-pane glass-dialog-structured glass-dialog-wide glass-dialog-export"
+      >
+        <div className="glass-dialog-head">
+          <GlassDialogTitle>Vista previa y exportación — {project.name}</GlassDialogTitle>
+          <button type="button" className="glass-icon-btn" onClick={onClose} aria-label="Cerrar">
+            <X size={17} />
+          </button>
         </div>
+        <div className="glass-dialog-tabs">
+          <GlassTabs
+            aria-label="Secciones de exportación"
+            size="sm"
+            options={[
+              { value: 'preview', label: 'Vista previa' },
+              { value: 'sequence', label: 'Secuencia' },
+              { value: 'export', label: 'Exportar' },
+            ]}
+            value={tab}
+            onValueChange={(v) => setTab(v)}
+          />
+        </div>
+        <div className="glass-dialog-body export-body">{bodyContent}</div>
+      </GlassModal>
+    );
+  }
+
+  return (
+    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal export-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>Vista previa y exportación — {project.name}</h2>
+          <button className="btn btn-icon" onClick={onClose}>✕</button>
+        </div>
+        <div className="export-tabs">
+          {(['preview', 'sequence', 'export'] as const).map((t) => (
+            <button
+              key={t}
+              className={`export-tab${tab === t ? ' active' : ''}`}
+              onClick={() => setTab(t)}
+            >
+              {t === 'preview' ? 'Vista previa' : t === 'sequence' ? 'Secuencia' : 'Exportar'}
+            </button>
+          ))}
+        </div>
+        <div className="modal-body">{bodyContent}</div>
       </div>
     </div>
   );
@@ -1545,15 +1805,11 @@ function ExportModal({ onClose }: { onClose: () => void }) {
 /* ---------------- ayuda ---------------- */
 
 function HelpModal({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>Cómo funciona StoryGraph</h2>
-          <button className="btn btn-icon" onClick={onClose}>✕</button>
-        </div>
-        <div className="modal-body help-body">
-          <h3>El tablero</h3>
+  const mode = useStore((s) => s.mode);
+
+  const body = (
+    <div className="help-body">
+      <h3>El tablero</h3>
           <p>Cada proyecto es un lienzo infinito. Rueda o pellizca para zoom, arrastra el fondo para moverte.</p>
           <h3>Tarjetas</h3>
           <p>Cada tarjeta es una escena o capítulo. Doble-click para editar resumen y contenido markdown. Click derecho para más opciones: duplicar, color, icono, quitar del flujo o eliminar. Mantén <kbd>Alt</kbd> al arrastrar para dejar una copia en el destino.</p>
@@ -1575,6 +1831,268 @@ function HelpModal({ onClose }: { onClose: () => void }) {
             <li><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Mayús+Z</kbd> deshacer / rehacer</li>
             <li><kbd>Ctrl</kbd>+click o arrastrar con <kbd>Mayús</kbd> seleccionar varias tarjetas y moverlas juntas</li>
           </ul>
+    </div>
+  );
+
+  if (mode === 'glass') {
+    return (
+      <GlassModal
+        onClose={onClose}
+        className="glass-dialog-pane glass-dialog-structured glass-dialog-medium glass-dialog-help"
+      >
+        <div className="glass-dialog-head">
+          <GlassDialogTitle>Cómo funciona StoryGraph</GlassDialogTitle>
+          <button type="button" className="glass-icon-btn" onClick={onClose} aria-label="Cerrar">
+            <X size={17} />
+          </button>
+        </div>
+        <div className="glass-dialog-body help-scroll">{body}</div>
+      </GlassModal>
+    );
+  }
+
+  return (
+    <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>Cómo funciona StoryGraph</h2>
+          <button className="btn btn-icon" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body">{body}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- ajustes ---------------- */
+
+function SettingsModal({ onClose }: { onClose: () => void }) {
+  const theme = useStore((s) => s.theme);
+  const toggleTheme = useStore((s) => s.toggleTheme);
+  const mode = useStore((s) => s.mode);
+  const setMode = useStore((s) => s.setMode);
+  const linkAnchor = useStore((s) => s.linkAnchor);
+  const setLinkAnchor = useStore((s) => s.setLinkAnchor);
+  const linkRoute = useStore((s) => s.linkRoute);
+  const setLinkRoute = useStore((s) => s.setLinkRoute);
+
+  useEffect(() => {
+    if (mode === 'glass') return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose, mode]);
+
+  if (mode === 'glass') {
+    return (
+      <GlassModal
+        onClose={onClose}
+        className="glass-dialog-pane glass-dialog-structured glass-dialog-settings"
+      >
+        <div className="glass-dialog-head">
+          <GlassDialogTitle>Ajustes</GlassDialogTitle>
+          <button type="button" className="glass-icon-btn" onClick={onClose} aria-label="Cerrar ajustes">
+            <X size={17} />
+          </button>
+        </div>
+        <div className="glass-dialog-body settings-body">
+          <div className="settings-row">
+            <span className="field-label">Tema</span>
+            <GlassTabs
+              aria-label="Tema"
+              size="sm"
+              options={[
+                { value: 'light', label: 'Claro' },
+                { value: 'dark', label: 'Oscuro' },
+              ]}
+              value={theme}
+              onValueChange={(v) => {
+                if (v !== theme) toggleTheme();
+              }}
+            />
+          </div>
+          <div className="settings-row">
+            <span className="field-label">Modo</span>
+            <GlassTabs
+              aria-label="Modo de interfaz"
+              size="sm"
+              options={[
+                { value: 'glass', label: 'Liquid glass' },
+                { value: 'performance', label: 'Rendimiento' },
+              ]}
+              value={mode}
+              onValueChange={(v) => {
+                if (v !== mode) setMode(v);
+              }}
+            />
+          </div>
+          <p className="settings-hint">
+            Liquid glass usa el kit completo; Rendimiento usa el vidrio CSS ligero con fondo animado.
+          </p>
+          <div className="settings-row">
+            <span className="field-label">Anclaje</span>
+            <GlassTabs
+              aria-label="Anclaje de las conexiones"
+              size="sm"
+              options={[
+                { value: 'floating', label: 'Flotante' },
+                { value: 'anchored', label: 'Anclado' },
+              ]}
+              value={linkAnchor}
+              onValueChange={(v) => {
+                if (v !== linkAnchor) setLinkAnchor(v);
+              }}
+            />
+          </div>
+          <div className="settings-row">
+            <span className="field-label">Trazado</span>
+            <GlassTabs
+              aria-label="Trazado de las conexiones"
+              size="sm"
+              options={[
+                { value: 'curved', label: 'Curvo' },
+                { value: 'orthogonal', label: 'Recto' },
+              ]}
+              value={linkRoute}
+              onValueChange={(v) => {
+                if (v !== linkRoute) setLinkRoute(v);
+              }}
+            />
+          </div>
+        </div>
+        <div className="glass-dialog-actions">
+          <GlassDialogClose variant="solid" onClick={onClose}>Listo</GlassDialogClose>
+        </div>
+      </GlassModal>
+    );
+  }
+
+  return (
+    <div
+      className="modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="modal settings-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header">
+          <h2 id="settings-title">Ajustes</h2>
+          <button className="btn btn-icon" onClick={onClose} aria-label="Cerrar ajustes">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="modal-body settings-body">
+          <div className="settings-row">
+            <span className="field-label">Tema</span>
+            <div className="seg" role="group" aria-label="Tema">
+              <span className="seg-thumb" style={{ transform: `translateX(${theme === 'dark' ? 100 : 0}%)` }} />
+              <button
+                type="button"
+                className={theme === 'light' ? 'on' : ''}
+                aria-pressed={theme === 'light'}
+                onClick={() => theme === 'dark' && toggleTheme()}
+              >
+                Claro
+              </button>
+              <button
+                type="button"
+                className={theme === 'dark' ? 'on' : ''}
+                aria-pressed={theme === 'dark'}
+                onClick={() => theme === 'light' && toggleTheme()}
+              >
+                Oscuro
+              </button>
+            </div>
+          </div>
+          <div className="settings-row">
+            <span className="field-label">Modo</span>
+            <div className="seg" role="group" aria-label="Modo de interfaz">
+              <span
+                className="seg-thumb"
+                style={{ transform: 'translateX(100%)' }}
+              />
+              <button
+                type="button"
+                onClick={() => setMode('glass')}
+              >
+                Liquid glass
+              </button>
+              <button
+                type="button"
+                className="on"
+                aria-pressed={true}
+                onClick={() => setMode('performance')}
+              >
+                Rendimiento
+              </button>
+            </div>
+          </div>
+          <p className="settings-hint">
+            Liquid glass usa el kit completo; Rendimiento usa el vidrio CSS ligero con fondo animado.
+          </p>
+          <div className="settings-row">
+            <span className="field-label">Anclaje</span>
+            <div className="seg" role="group" aria-label="Anclaje de las conexiones">
+              <span
+                className="seg-thumb"
+                style={{ transform: `translateX(${linkAnchor === 'anchored' ? 100 : 0}%)` }}
+              />
+              <button
+                type="button"
+                className={linkAnchor === 'floating' ? 'on' : ''}
+                aria-pressed={linkAnchor === 'floating'}
+                onClick={() => setLinkAnchor('floating')}
+              >
+                Flotante
+              </button>
+              <button
+                type="button"
+                className={linkAnchor === 'anchored' ? 'on' : ''}
+                aria-pressed={linkAnchor === 'anchored'}
+                onClick={() => setLinkAnchor('anchored')}
+              >
+                Anclado
+              </button>
+            </div>
+          </div>
+          <div className="settings-row">
+            <span className="field-label">Trazado</span>
+            <div className="seg" role="group" aria-label="Trazado de las conexiones">
+              <span
+                className="seg-thumb"
+                style={{ transform: `translateX(${linkRoute === 'orthogonal' ? 100 : 0}%)` }}
+              />
+              <button
+                type="button"
+                className={linkRoute === 'curved' ? 'on' : ''}
+                aria-pressed={linkRoute === 'curved'}
+                onClick={() => setLinkRoute('curved')}
+              >
+                Curvo
+              </button>
+              <button
+                type="button"
+                className={linkRoute === 'orthogonal' ? 'on' : ''}
+                aria-pressed={linkRoute === 'orthogonal'}
+                onClick={() => setLinkRoute('orthogonal')}
+              >
+                Recto
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-primary" onClick={onClose}>
+            Listo
+          </button>
         </div>
       </div>
     </div>
@@ -1589,6 +2107,38 @@ type CtxMenu =
   | null;
 
 type PendingEdgeDelete = { edgeIds: string[]; cardId?: string } | null;
+
+/** Entrada del menú contextual: ítem del kit en glass, botón .ctx-item en Rendimiento. */
+function CtxAction({
+  glass,
+  danger,
+  disabled,
+  onClick,
+  children,
+}: {
+  glass: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  if (glass) {
+    return (
+      <GlassMenuItem destructive={danger || undefined} disabled={disabled} onClick={onClick}>
+        {children}
+      </GlassMenuItem>
+    );
+  }
+  return (
+    <button className={danger ? 'ctx-item danger' : 'ctx-item'} disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+function CtxSep({ glass }: { glass: boolean }) {
+  return glass ? <GlassMenuSeparator /> : <div className="ctx-sep" />;
+}
 
 function Board({ projectId }: { projectId: string }) {
   const project = useStore((s) => (s.currentId === projectId ? s.projects.find((p) => p.id === projectId) ?? null : null));
@@ -1610,18 +2160,13 @@ function Board({ projectId }: { projectId: string }) {
   const deleteGroup = useStore((s) => s.deleteGroup);
   const ungroupAll = useStore((s) => s.ungroupAll);
   const theme = useStore((s) => s.theme);
-  const toggleTheme = useStore((s) => s.toggleTheme);
-  const glass = useStore((s) => s.style);
-  const setGlass = useStore((s) => s.setStyle);
-  const linkStyle = useStore((s) => s.linkStyle);
-  const setLinkStyle = useStore((s) => s.setLinkStyle);
+  const mode = useStore((s) => s.mode);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const undo = useStore((s) => s.undo);
   const redo = useStore((s) => s.redo);
 
   const { screenToFlowPosition, setCenter, getNodes, getIntersectingNodes } = useReactFlow();
-  const updateNodeInternals = useUpdateNodeInternals();
 
   const [nodes, setNodes, onNodesChange] = useNodesState(
     (project?.groups.map((g) =>
@@ -1644,10 +2189,12 @@ function Board({ projectId }: { projectId: string }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [graphOpen, setGraphOpen] = useState(false);
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const [ctx, setCtx] = useState<CtxMenu>(null);
+  const lastCtxRef = useRef<CtxMenu>(null);
   const [pendingEdgeDelete, setPendingEdgeDelete] = useState<PendingEdgeDelete>(null);
   const [pendingCardDrop, setPendingCardDrop] = useState<CardDropAction | null>(null);
   const [loopWarn, setLoopWarn] = useState(false);
@@ -1938,7 +2485,18 @@ function Board({ projectId }: { projectId: string }) {
       const created = addConnection(source, target, params.sourceHandle, params.targetHandle);
       if (created) {
         setEdges((eds) =>
-          addEdge({ ...params, id: created.id, type: 'thread', sourceHandle: params.sourceHandle, targetHandle: params.targetHandle, animated: true }, eds),
+          addEdge(
+            {
+              ...params,
+              id: created.id,
+              type: 'thread',
+              sourceHandle: params.sourceHandle,
+              targetHandle: params.targetHandle,
+              animated: true,
+              data: { elbow: 0, summary: false },
+            },
+            eds,
+          ),
         );
       }
     },
@@ -2094,6 +2652,7 @@ function Board({ projectId }: { projectId: string }) {
         codexOpen ||
         trashOpen ||
         helpOpen ||
+        settingsOpen ||
         paletteOpen ||
         !!pendingEdgeDelete ||
         !!pendingCardDrop;
@@ -2159,6 +2718,7 @@ function Board({ projectId }: { projectId: string }) {
     codexOpen,
     trashOpen,
     helpOpen,
+    settingsOpen,
     paletteOpen,
     pendingEdgeDelete,
     pendingCardDrop,
@@ -2187,40 +2747,22 @@ function Board({ projectId }: { projectId: string }) {
     addCardAt(pos.x, pos.y);
   }
 
-  /* Idea del composer: aparece justo encima del composer y halada hacia el
-     centro del lienzo; se elige la posición menos concurrida de un puñado de
-     candidatas muy próximas. */
+  /* Idea del composer: aparece justo encima del composer (sitio fijo, sin
+     sorteo). En Rendimiento el vuelo y el destello los hace sg-deal/sg-glow;
+     en glass los muelles JS del host en CardNode. */
   function createIdea(text: string, originScreen: { x: number; y: number }) {
     const origin = screenToFlowPosition(originScreen);
-    const center = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
-    // Punto de partida: encima del composer, tirando 30% hacia el centro.
-    const base = {
-      x: origin.x + (center.x - origin.x) * 0.3,
-      y: origin.y - 220,
-    };
-    const busy = nodes
-      .filter((n) => n.type === 'card')
-      .map((n) => ({ x: n.position.x, y: n.position.y }));
-    let best = { x: base.x, y: base.y, score: -1 };
-    for (let i = 0; i < 12; i++) {
-      const x = base.x + (Math.random() - 0.5) * 340;
-      const y = base.y + (Math.random() - 0.5) * 150;
-      const score = busy.length
-        ? Math.min(...busy.map((c) => Math.hypot(c.x - x, c.y - y)))
-        : 999;
-      if (score > best.score) best = { x, y, score };
-    }
-    const card = addIdea(best.x, best.y, text);
+    const x = origin.x;
+    const y = origin.y - 220;
+    const card = addIdea(x, y, text);
     if (!card) return;
     const p = liveProject();
     if (!p) return;
     const node = toCardNode(card, p.groups, p.codex, isDimmed(card));
-    node.data = { ...node.data, fresh: true, dx: origin.x - best.x, dy: origin.y - best.y };
+    node.data = { ...node.data, fresh: true, dx: origin.x - x, dy: origin.y - y };
     setNodes((nds) => [...nds, node]);
-    /* La animación sg-deal transforma el nodo mientras xyflow mide los
-       handles: re-medimos al terminar para que las líneas no queden
-       desplazadas (antes solo se corregían al recargar). */
-    window.setTimeout(() => updateNodeInternals(card.id), 950);
+    /* La animación de entrada dura <1.5 s; los handles ya existen al montar,
+       así que no hace falta re-medir con updateNodeInternals. */
     window.setTimeout(() => {
       setNodes((nds) => nds.map((n) => (n.id === card.id ? { ...n, data: { ...n.data, fresh: false } } : n)));
     }, 1500);
@@ -2381,7 +2923,12 @@ function Board({ projectId }: { projectId: string }) {
 
   if (!project) return null;
   const editingCard = editingId ? cards.find((c) => c.id === editingId) ?? null : null;
-  const ctxNode = ctx && 'nodeId' in ctx ? nodes.find((n) => n.id === ctx.nodeId) ?? null : null;
+  /* Conserva el último menú durante su animación de salida (el popup del kit
+     se cierra con su propio movimiento). */
+  const ctxShown = ctx ?? lastCtxRef.current;
+  if (ctx) lastCtxRef.current = ctx;
+  const ctxGlass = mode === 'glass';
+  const ctxNode = ctxShown && 'nodeId' in ctxShown ? nodes.find((n) => n.id === ctxShown.nodeId) ?? null : null;
   const ctxCard = ctxNode?.type === 'card'
     ? (ctxNode.data as unknown as { card: Card }).card
     : null;
@@ -2394,6 +2941,238 @@ function Board({ projectId }: { projectId: string }) {
     refreshCardNode(id);
   }
 
+  const ctxContent = (
+    <>
+      {ctxCard && ctxCard.type === 'start' && (
+        <CtxAction glass={ctxGlass} disabled>Punto de inicio</CtxAction>
+      )}
+      {ctxCard && ctxCard.type !== 'start' && (
+        <>
+          <CtxAction glass={ctxGlass} onClick={() => { setEditingId(ctxCard.id); setCtx(null); }}>
+            <SquarePen size={14} /> Editar
+          </CtxAction>
+          <CtxAction
+            glass={ctxGlass}
+            onClick={() => {
+              const copy = duplicateCard(ctxCard.id);
+              const p = liveProject();
+              if (copy && p) setNodes((nds) => [...nds, toCardNode(copy, p.groups, p.codex, isDimmed(copy))]);
+              setCtx(null);
+            }}
+          >
+            <Copy size={14} /> Duplicar
+          </CtxAction>
+          {ctxNode?.selected === true && groupableSelectedCards.length > 0 && (
+            <CtxAction glass={ctxGlass} onClick={() => { groupSelectedCards(); setCtx(null); }}>
+              <GroupIcon size={14} /> Agrupar {groupableSelectedCards.length} seleccionada{groupableSelectedCards.length === 1 ? '' : 's'}
+            </CtxAction>
+          )}
+          <div className="ctx-label">Color</div>
+          <div className="ctx-swatches">
+            {CARD_COLORS.map((c) => (
+              <button
+                key={c}
+                className={`swatch${ctxCard.color === c ? ' active' : ''}`}
+                style={{ background: c }}
+                aria-label={c}
+                onClick={() => { paintCard(ctxCard.id, { color: c }); setCtx(null); }}
+              />
+            ))}
+            <label
+              className={`swatch swatch-custom${CARD_COLORS.includes(ctxCard.color) ? '' : ' active'}`}
+              title="Color personalizado"
+            >
+              <input
+                type="color"
+                value={ctxCard.color}
+                onChange={(e) => paintCard(ctxCard.id, { color: e.target.value.toUpperCase() })}
+              />
+            </label>
+          </div>
+          <div className="ctx-label">Icono</div>
+          <div className="ctx-icons">
+            <button
+              className={`icon-btn${!ctxCard.icon ? ' active' : ''}`}
+              title="Sin icono"
+              onClick={() => { paintCard(ctxCard.id, { icon: null }); setCtx(null); }}
+            >
+              <Ban size={15} />
+            </button>
+            {CARD_ICONS.map(({ key, label }) => {
+              const Icon = iconFor(key);
+              if (!Icon) return null;
+              return (
+                <button
+                  key={key}
+                  className={`icon-btn${ctxCard.icon === key ? ' active' : ''}`}
+                  title={label}
+                  onClick={() => { paintCard(ctxCard.id, { icon: key }); setCtx(null); }}
+                >
+                  <Icon size={15} />
+                </button>
+              );
+            })}
+          </div>
+          {degreeOf(ctxCard.id, project.connections) > 0 && (
+            <CtxAction
+              glass={ctxGlass}
+              onClick={() => {
+                const ids = project.connections
+                  .filter((cn) => cn.source === ctxCard.id || cn.target === ctxCard.id)
+                  .map((cn) => cn.id);
+                setCtx(null);
+                requestDeleteEdges(ids, ctxCard.id);
+              }}
+            >
+              Quitar del flujo
+            </CtxAction>
+          )}
+          {ctxCard.groupId && (
+            <CtxAction
+              glass={ctxGlass}
+              onClick={() => {
+                setCardGroup(ctxCard.id, null);
+                const fresh = currentProject(useStore.getState())?.cards.find((c) => c.id === ctxCard.id);
+                const abs = fresh ? { x: fresh.x, y: fresh.y } : { x: ctxCard.x, y: ctxCard.y };
+                setNodes((nds) =>
+                  nds.map((n) =>
+                    n.id === ctxCard.id ? { ...n, parentId: undefined, extent: undefined, position: abs } : n,
+                  ),
+                );
+                setCtx(null);
+              }}
+            >
+              Quitar del grupo
+            </CtxAction>
+          )}
+          <CtxSep glass={ctxGlass} />
+          <CtxAction
+            glass={ctxGlass}
+            danger
+            onClick={() => {
+              trashCard(ctxCard.id);
+              setNodes((nds) => nds.filter((n) => n.id !== ctxCard.id));
+              syncEdges();
+              setCtx(null);
+            }}
+          >
+            <Trash size={14} /> Eliminar
+          </CtxAction>
+        </>
+      )}
+      {ctxGroup && (
+        <>
+          <CtxAction
+            glass={ctxGlass}
+            onClick={() => {
+              updateGroup(ctxGroup.id, { collapsed: ctxGroup.collapsed !== true });
+              setCtx(null);
+            }}
+          >
+            {ctxGroup.collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+            {ctxGroup.collapsed ? ' Desplegar grupo' : ' Plegar grupo'}
+          </CtxAction>
+          <CtxAction
+            glass={ctxGlass}
+            onClick={() => {
+              const gid = ctxGroup.id;
+              setCtx(null);
+              promptAction({
+                title: 'Nombre del grupo',
+                plain: 'Nombre del grupo',
+                initialValue: ctxGroup.name,
+                confirmLabel: 'Guardar',
+                onSubmit: (name) => {
+                  if (name && name.trim()) updateGroup(gid, { name: name.trim() });
+                },
+              });
+            }}
+          >
+            <SquarePen size={14} /> Renombrar
+          </CtxAction>
+          <div className="ctx-label">Color</div>
+          <div className="ctx-swatches">
+            {GROUP_COLORS.map((c) => (
+              <button
+                key={c}
+                className={`swatch${ctxGroup.color === c ? ' active' : ''}`}
+                style={{ background: c }}
+                aria-label={c}
+                onClick={() => { updateGroup(ctxGroup.id, { color: c }); setCtx(null); }}
+              />
+            ))}
+          </div>
+          <CtxAction
+            glass={ctxGlass}
+            onClick={() => { updateGroup(ctxGroup.id, { locked: !ctxGroup.locked }); setCtx(null); }}
+          >
+            {ctxGroup.locked ? <Unlock size={14} /> : <Lock size={14} />}
+            {ctxGroup.locked ? ' Desbloquear posición' : ' Bloquear posición'}
+          </CtxAction>
+          <CtxAction
+            glass={ctxGlass}
+            onClick={() => {
+              const gid = ctxGroup.id;
+              ungroupAll(gid);
+              setNodes((nds) =>
+                nds.map((n) => {
+                  if (n.parentId !== groupNodeId(gid)) return n;
+                  const abs = absOf(n, nodesRef.current);
+                  return { ...n, parentId: undefined, extent: undefined, position: abs };
+                }),
+              );
+              setCtx(null);
+            }}
+          >
+            Desagrupar todo
+          </CtxAction>
+          <CtxSep glass={ctxGlass} />
+          <CtxAction
+            glass={ctxGlass}
+            danger
+            onClick={() => {
+              confirmAction({
+                title: '¿Eliminar el grupo?',
+                description: 'Las tarjetas se quedan en el tablero.',
+                plain: '¿Eliminar el grupo? Las tarjetas se quedan en el tablero.',
+                confirmLabel: 'Eliminar',
+                onConfirm: () => {
+                  const gid = ctxGroup.id;
+                  deleteGroup(gid, true);
+                  setNodes((nds) =>
+                    nds
+                      .filter((n) => n.id !== groupNodeId(gid))
+                      .map((n) => {
+                        if (n.parentId !== groupNodeId(gid)) return n;
+                        const abs = absOf(n, nodesRef.current);
+                        return { ...n, parentId: undefined, extent: undefined, position: abs };
+                      }),
+                  );
+                  syncEdges();
+                },
+              });
+              setCtx(null);
+            }}
+          >
+            <Trash size={14} /> Eliminar grupo
+          </CtxAction>
+        </>
+      )}
+      {ctxShown && 'edgeId' in ctxShown && (
+        <CtxAction
+          glass={ctxGlass}
+          danger
+          onClick={() => {
+            requestDeleteEdges([ctxShown.edgeId]);
+            setCtx(null);
+          }}
+        >
+          <Trash size={14} /> Eliminar conexión
+        </CtxAction>
+      )}
+    </>
+  );
+
   return (
     <div
       className="board"
@@ -2405,10 +3184,22 @@ function Board({ projectId }: { projectId: string }) {
         addCardAt(pos.x, pos.y);
       }}
     >
-      <div className="toolbar">
-        <button className="btn btn-icon" title="Volver a proyectos" onClick={() => openProject(null)}>
-          <ArrowLeft size={18} />
-        </button>
+      <div className={mode === 'glass' ? 'toolbar toolbar-glass' : 'toolbar'}>
+        {mode === 'glass' ? (
+          <GlassButtonGroup material="clear" size="md" aria-label="Proyecto" className="toolbar-glass-group">
+            <GlassButtonGroupItem
+              aria-label="Volver a proyectos"
+              title="Volver a proyectos"
+              onClick={() => openProject(null)}
+            >
+              <ArrowLeft size={18} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+        ) : (
+          <button className="btn btn-icon" title="Volver a proyectos" onClick={() => openProject(null)}>
+            <ArrowLeft size={18} />
+          </button>
+        )}
         {nameDraft === null ? (
           <button className="project-name" onClick={() => setNameDraft(project.name)}>
             {project.name}
@@ -2433,81 +3224,131 @@ function Board({ projectId }: { projectId: string }) {
         <span className="toolbar-spacer" />
         {loopWarn && <span className="warn">Esa conexión crearía un ciclo</span>}
         {notice && <span className="warn">{notice}</span>}
-        <button
-          className="btn btn-icon toolbar-search"
-          title={activeTags.length > 0 ? `Buscar (${activeTags.length} filtros)` : 'Buscar (Ctrl+K)'}
-          onClick={() => setPaletteOpen(true)}
-        >
-          <Search size={18} />
-          {activeTags.length > 0 && <span className="toolbar-search-badge">{activeTags.length}</span>}
-        </button>
-        <button className="btn btn-secondary" onClick={addCardCenter}>
-          <Plus size={16} /> Tarjeta
-        </button>
-        <button
-          className="btn btn-secondary"
-          title={
-            groupableSelectedCards.length > 0
-              ? `Agrupar ${groupableSelectedCards.length} tarjeta${groupableSelectedCards.length === 1 ? '' : 's'} seleccionada${groupableSelectedCards.length === 1 ? '' : 's'} (Ctrl+G)`
-              : 'Añadir grupo'
-          }
-          onClick={groupSelectedCards}
-        >
-          <GroupIcon size={16} /> Grupo
-          {groupableSelectedCards.length > 0 && <span className="btn-count">{groupableSelectedCards.length}</span>}
-        </button>
-        <button className="btn btn-secondary" title="Codex de historia" onClick={() => openCodex(null)}>
-          <BookOpen size={16} /> Codex
-        </button>
-        <button className="btn btn-secondary" title="Vista grafo" onClick={() => setGraphOpen(true)}>
-          <Network size={16} /> Grafo
-        </button>
-        <button className="btn btn-primary" onClick={() => setExportOpen(true)}>
-          <FileDown size={16} /> Vista previa
-        </button>
-        <button className="btn btn-icon" title="Deshacer (Ctrl+Z)" onClick={undo} disabled={!canUndo}>
-          <Undo2 size={18} />
-        </button>
-        <button className="btn btn-icon" title="Rehacer (Ctrl+Shift+Z)" onClick={redo} disabled={!canRedo}>
-          <Redo2 size={18} />
-        </button>
-        <div className="seg" role="group" aria-label="Tema">
-          <span className="seg-thumb" style={{ transform: `translateX(${theme === 'dark' ? 100 : 0}%)` }} />
-          <button className={theme === 'light' ? 'on' : ''} onClick={() => theme === 'dark' && toggleTheme()}>
-            Claro
-          </button>
-          <button className={theme === 'dark' ? 'on' : ''} onClick={() => theme === 'light' && toggleTheme()}>
-            Oscuro
-          </button>
-        </div>
-        <div className="seg" role="group" aria-label="Estilo de superficie" title="Estilo de superficie">
-          <span className="seg-thumb" style={{ transform: `translateX(${glass === 'liquid' ? 100 : 0}%)` }} />
-          <button className={glass === 'normal' ? 'on' : ''} onClick={() => setGlass('normal')}>
-            Normal
-          </button>
-          <button className={glass === 'liquid' ? 'on' : ''} onClick={() => setGlass('liquid')}>
-            Liquid glass
-          </button>
-        </div>
-        <div className="seg-wrap">
-          <span className="seg-label">Hilos</span>
-          <div className="seg" role="group" aria-label="Estilo de hilos" title="Estilo de hilos">
-            <span className="seg-thumb" style={{ transform: `translateX(${linkStyle === 'prototipo' ? 100 : 0}%)` }} />
-            <button className={linkStyle === 'anclado' ? 'on' : ''} onClick={() => setLinkStyle('anclado')}>
-              Anclado
+        {mode === 'glass' ? (
+          <>
+            <GlassButtonGroup material="clear" size="md" aria-label="Lienzo" className="toolbar-glass-group">
+              <GlassButtonGroupItem
+                aria-label={activeTags.length > 0 ? `Buscar (${activeTags.length} filtros)` : 'Buscar (Ctrl+K)'}
+                title={activeTags.length > 0 ? `Buscar (${activeTags.length} filtros)` : 'Buscar (Ctrl+K)'}
+                onClick={() => setPaletteOpen(true)}
+                className="toolbar-search"
+              >
+                <Search size={18} />
+                {activeTags.length > 0 && <span className="toolbar-search-badge">{activeTags.length}</span>}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupSeparator />
+              <GlassButtonGroupItem title="Añadir tarjeta" onClick={addCardCenter}>
+                <Plus size={16} /> Tarjeta
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                title={
+                  groupableSelectedCards.length > 0
+                    ? `Agrupar ${groupableSelectedCards.length} tarjeta${groupableSelectedCards.length === 1 ? '' : 's'} seleccionada${groupableSelectedCards.length === 1 ? '' : 's'} (Ctrl+G)`
+                    : 'Añadir grupo'
+                }
+                onClick={groupSelectedCards}
+              >
+                <GroupIcon size={16} /> Grupo
+                {groupableSelectedCards.length > 0 && <span className="btn-count">{groupableSelectedCards.length}</span>}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem title="Codex de historia" onClick={() => openCodex(null)}>
+                <BookOpen size={16} /> Codex
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem title="Vista grafo" onClick={() => setGraphOpen(true)}>
+                <Network size={16} /> Grafo
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem title="Vista previa" onClick={() => setExportOpen(true)}>
+                <FileDown size={16} /> Vista previa
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+            <GlassButtonGroup material="clear" size="md" aria-label="Historial" className="toolbar-glass-group">
+              <GlassButtonGroupItem
+                aria-label="Deshacer (Ctrl+Z)"
+                title="Deshacer (Ctrl+Z)"
+                onClick={undo}
+                disabled={!canUndo}
+              >
+                <Undo2 size={18} />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem
+                aria-label="Rehacer (Ctrl+Shift+Z)"
+                title="Rehacer (Ctrl+Shift+Z)"
+                onClick={redo}
+                disabled={!canRedo}
+              >
+                <Redo2 size={18} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+            <GlassButtonGroup material="clear" size="md" aria-label="Utilidades" className="toolbar-glass-group">
+              <GlassButtonGroupItem
+                aria-label="Papelera"
+                title="Papelera"
+                onClick={() => setTrashOpen(true)}
+                className="relative"
+              >
+                <Trash size={18} />
+                {trashedCount > 0 && <span className="badge">{trashedCount}</span>}
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem aria-label="Ayuda" title="Ayuda" onClick={() => setHelpOpen(true)}>
+                <CircleQuestionMark size={18} />
+              </GlassButtonGroupItem>
+              <GlassButtonGroupItem aria-label="Ajustes" title="Ajustes" onClick={() => setSettingsOpen(true)}>
+                <Settings size={18} />
+              </GlassButtonGroupItem>
+            </GlassButtonGroup>
+          </>
+        ) : (
+          <>
+            <button
+              className="btn btn-icon toolbar-search"
+              title={activeTags.length > 0 ? `Buscar (${activeTags.length} filtros)` : 'Buscar (Ctrl+K)'}
+              onClick={() => setPaletteOpen(true)}
+            >
+              <Search size={18} />
+              {activeTags.length > 0 && <span className="toolbar-search-badge">{activeTags.length}</span>}
             </button>
-            <button className={linkStyle === 'prototipo' ? 'on' : ''} onClick={() => setLinkStyle('prototipo')}>
-              Prototipo
+            <button className="btn btn-secondary" onClick={addCardCenter}>
+              <Plus size={16} /> Tarjeta
             </button>
-          </div>
-        </div>
-        <button className="btn btn-icon" title="Papelera" onClick={() => setTrashOpen(true)}>
-          <Trash size={18} />
-          {trashedCount > 0 && <span className="badge">{trashedCount}</span>}
-        </button>
-        <button className="btn btn-icon" title="Ayuda" onClick={() => setHelpOpen(true)}>
-          <CircleQuestionMark size={18} />
-        </button>
+            <button
+              className="btn btn-secondary"
+              title={
+                groupableSelectedCards.length > 0
+                  ? `Agrupar ${groupableSelectedCards.length} tarjeta${groupableSelectedCards.length === 1 ? '' : 's'} seleccionada${groupableSelectedCards.length === 1 ? '' : 's'} (Ctrl+G)`
+                  : 'Añadir grupo'
+              }
+              onClick={groupSelectedCards}
+            >
+              <GroupIcon size={16} /> Grupo
+              {groupableSelectedCards.length > 0 && <span className="btn-count">{groupableSelectedCards.length}</span>}
+            </button>
+            <button className="btn btn-secondary" title="Codex de historia" onClick={() => openCodex(null)}>
+              <BookOpen size={16} /> Codex
+            </button>
+            <button className="btn btn-secondary" title="Vista grafo" onClick={() => setGraphOpen(true)}>
+              <Network size={16} /> Grafo
+            </button>
+            <button className="btn btn-primary" onClick={() => setExportOpen(true)}>
+              <FileDown size={16} /> Vista previa
+            </button>
+            <button className="btn btn-icon" title="Deshacer (Ctrl+Z)" onClick={undo} disabled={!canUndo}>
+              <Undo2 size={18} />
+            </button>
+            <button className="btn btn-icon" title="Rehacer (Ctrl+Shift+Z)" onClick={redo} disabled={!canRedo}>
+              <Redo2 size={18} />
+            </button>
+            <button className="btn btn-icon" title="Papelera" onClick={() => setTrashOpen(true)}>
+              <Trash size={18} />
+              {trashedCount > 0 && <span className="badge">{trashedCount}</span>}
+            </button>
+            <button className="btn btn-icon" title="Ayuda" onClick={() => setHelpOpen(true)}>
+              <CircleQuestionMark size={18} />
+            </button>
+            <button className="btn btn-icon" title="Ajustes" onClick={() => setSettingsOpen(true)}>
+              <Settings size={18} />
+            </button>
+          </>
+        )}
       </div>
 
       <svg className="sg-defs" aria-hidden="true" focusable="false">
@@ -2535,7 +3376,7 @@ function Board({ projectId }: { projectId: string }) {
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        connectionLineComponent={linkStyle === 'prototipo' ? PrototypeConnectionLine : undefined}
+        connectionLineComponent={PrototypeConnectionLine}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
@@ -2575,7 +3416,7 @@ function Board({ projectId }: { projectId: string }) {
           setCtx(null);
           altDragRef.current = e.altKey && node.type === 'card';
         }}
-        defaultEdgeOptions={{ type: 'thread', animated: true }}
+        defaultEdgeOptions={{ type: 'thread', animated: true, data: { elbow: 0, summary: false } }}
         deleteKeyCode={['Backspace', 'Delete']}
         selectionKeyCode="Shift"
         multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
@@ -2598,226 +3439,24 @@ function Board({ projectId }: { projectId: string }) {
 
       <IdeaComposer onCreate={createIdea} />
 
-      {ctx && (
+      {ctxGlass ? (
+        <GlassMenu open={ctx !== null} onOpenChange={(open) => { if (!open) setCtx(null); }}>
+          <GlassMenuTrigger
+            aria-label={ctx ? 'Acciones' : undefined}
+            inert={ctx === null || undefined}
+            tabIndex={-1}
+            className="ctx-glass-anchor"
+            style={ctxShown ? { left: ctxShown.x, top: ctxShown.y } : undefined}
+          />
+          <GlassMenuContent className="ctx-glass-menu" side="bottom" align="start" sideOffset={4}>
+            {ctxContent}
+          </GlassMenuContent>
+        </GlassMenu>
+      ) : ctx ? (
         <div className="ctx-menu" style={{ left: ctx.x, top: ctx.y }} onClick={(e) => e.stopPropagation()}>
-          {ctxCard && ctxCard.type === 'start' && (
-            <button className="ctx-item" disabled>Punto de inicio</button>
-          )}
-          {ctxCard && ctxCard.type !== 'start' && (
-            <>
-              <button
-                className="ctx-item"
-                onClick={() => { setEditingId(ctxCard.id); setCtx(null); }}
-              >
-                <SquarePen size={14} /> Editar
-              </button>
-              <button
-                className="ctx-item"
-                onClick={() => {
-                  const copy = duplicateCard(ctxCard.id);
-                  const p = liveProject();
-                  if (copy && p) setNodes((nds) => [...nds, toCardNode(copy, p.groups, p.codex, isDimmed(copy))]);
-                  setCtx(null);
-                }}
-              >
-                <Copy size={14} /> Duplicar
-              </button>
-              {ctxNode?.selected === true && groupableSelectedCards.length > 0 && (
-                <button
-                  className="ctx-item"
-                  onClick={() => { groupSelectedCards(); setCtx(null); }}
-                >
-                  <GroupIcon size={14} /> Agrupar {groupableSelectedCards.length} seleccionada{groupableSelectedCards.length === 1 ? '' : 's'}
-                </button>
-              )}
-              <div className="ctx-label">Color</div>
-              <div className="ctx-swatches">
-                {CARD_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    className={`swatch${ctxCard.color === c ? ' active' : ''}`}
-                    style={{ background: c }}
-                    aria-label={c}
-                    onClick={() => { paintCard(ctxCard.id, { color: c }); setCtx(null); }}
-                  />
-                ))}
-                <label
-                  className={`swatch swatch-custom${CARD_COLORS.includes(ctxCard.color) ? '' : ' active'}`}
-                  title="Color personalizado"
-                >
-                  <input
-                    type="color"
-                    value={ctxCard.color}
-                    onChange={(e) => paintCard(ctxCard.id, { color: e.target.value.toUpperCase() })}
-                  />
-                </label>
-              </div>
-              <div className="ctx-label">Icono</div>
-              <div className="ctx-icons">
-                <button
-                  className={`icon-btn${!ctxCard.icon ? ' active' : ''}`}
-                  title="Sin icono"
-                  onClick={() => { paintCard(ctxCard.id, { icon: null }); setCtx(null); }}
-                >
-                  <Ban size={15} />
-                </button>
-                {CARD_ICONS.map(({ key, label }) => {
-                  const Icon = iconFor(key);
-                  if (!Icon) return null;
-                  return (
-                    <button
-                      key={key}
-                      className={`icon-btn${ctxCard.icon === key ? ' active' : ''}`}
-                      title={label}
-                      onClick={() => { paintCard(ctxCard.id, { icon: key }); setCtx(null); }}
-                    >
-                      <Icon size={15} />
-                    </button>
-                  );
-                })}
-              </div>
-              {degreeOf(ctxCard.id, project.connections) > 0 && (
-                <button
-                  className="ctx-item"
-                  onClick={() => {
-                    const ids = project.connections
-                      .filter((cn) => cn.source === ctxCard.id || cn.target === ctxCard.id)
-                      .map((cn) => cn.id);
-                    setCtx(null);
-                    requestDeleteEdges(ids, ctxCard.id);
-                  }}
-                >
-                  Quitar del flujo
-                </button>
-              )}
-              {ctxCard.groupId && (
-                <button
-                  className="ctx-item"
-                  onClick={() => {
-                    setCardGroup(ctxCard.id, null);
-                    const fresh = currentProject(useStore.getState())?.cards.find((c) => c.id === ctxCard.id);
-                    const abs = fresh ? { x: fresh.x, y: fresh.y } : { x: ctxCard.x, y: ctxCard.y };
-                    setNodes((nds) =>
-                      nds.map((n) =>
-                        n.id === ctxCard.id ? { ...n, parentId: undefined, extent: undefined, position: abs } : n,
-                      ),
-                    );
-                    setCtx(null);
-                  }}
-                >
-                  Quitar del grupo
-                </button>
-              )}
-              <div className="ctx-sep" />
-              <button
-                className="ctx-item danger"
-                onClick={() => {
-                  trashCard(ctxCard.id);
-                  setNodes((nds) => nds.filter((n) => n.id !== ctxCard.id));
-                  syncEdges();
-                  setCtx(null);
-                }}
-              >
-                <Trash size={14} /> Eliminar
-              </button>
-            </>
-          )}
-          {ctxGroup && (
-            <>
-              <button
-                className="ctx-item"
-                onClick={() => {
-                  updateGroup(ctxGroup.id, { collapsed: ctxGroup.collapsed !== true });
-                  setCtx(null);
-                }}
-              >
-                {ctxGroup.collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                {ctxGroup.collapsed ? ' Desplegar grupo' : ' Plegar grupo'}
-              </button>
-              <button
-                className="ctx-item"
-                onClick={() => {
-                  const name = window.prompt('Nombre del grupo', ctxGroup.name);
-                  if (name && name.trim()) updateGroup(ctxGroup.id, { name: name.trim() });
-                  setCtx(null);
-                }}
-              >
-                <SquarePen size={14} /> Renombrar
-              </button>
-              <div className="ctx-label">Color</div>
-              <div className="ctx-swatches">
-                {GROUP_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    className={`swatch${ctxGroup.color === c ? ' active' : ''}`}
-                    style={{ background: c }}
-                    aria-label={c}
-                    onClick={() => { updateGroup(ctxGroup.id, { color: c }); setCtx(null); }}
-                  />
-                ))}
-              </div>
-              <button
-                className="ctx-item"
-                onClick={() => { updateGroup(ctxGroup.id, { locked: !ctxGroup.locked }); setCtx(null); }}
-              >
-                {ctxGroup.locked ? <Unlock size={14} /> : <Lock size={14} />}
-                {ctxGroup.locked ? ' Desbloquear posición' : ' Bloquear posición'}
-              </button>
-              <button
-                className="ctx-item"
-                onClick={() => {
-                  const gid = ctxGroup.id;
-                  ungroupAll(gid);
-                  setNodes((nds) =>
-                    nds.map((n) => {
-                      if (n.parentId !== groupNodeId(gid)) return n;
-                      const abs = absOf(n, nodesRef.current);
-                      return { ...n, parentId: undefined, extent: undefined, position: abs };
-                    }),
-                  );
-                  setCtx(null);
-                }}
-              >
-                Desagrupar todo
-              </button>
-              <div className="ctx-sep" />
-              <button
-                className="ctx-item danger"
-                onClick={() => {
-                  if (window.confirm('¿Eliminar el grupo? Las tarjetas se quedan en el tablero.')) {
-                    const gid = ctxGroup.id;
-                    deleteGroup(gid, true);
-                    setNodes((nds) =>
-                      nds
-                        .filter((n) => n.id !== groupNodeId(gid))
-                        .map((n) => {
-                          if (n.parentId !== groupNodeId(gid)) return n;
-                          const abs = absOf(n, nodesRef.current);
-                          return { ...n, parentId: undefined, extent: undefined, position: abs };
-                        }),
-                    );
-                    syncEdges();
-                  }
-                  setCtx(null);
-                }}
-              >
-                <Trash size={14} /> Eliminar grupo
-              </button>
-            </>
-          )}
-          {ctx && 'edgeId' in ctx && (
-            <button
-              className="ctx-item danger"
-              onClick={() => {
-                requestDeleteEdges([ctx.edgeId]);
-                setCtx(null);
-              }}
-            >
-              <Trash size={14} /> Eliminar conexión
-            </button>
-          )}
+          {ctxContent}
         </div>
-      )}
+      ) : null}
 
       {editingCard && (
         <CardEditor
@@ -2874,6 +3513,7 @@ function Board({ projectId }: { projectId: string }) {
         />
       )}
       {helpOpen && <HelpModal onClose={() => setHelpOpen(false)} />}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {paletteOpen && (
         <SearchPalette
           onJump={jumpTo}
@@ -2925,28 +3565,29 @@ function Shell() {
 
 export default function App() {
   const theme = useStore((s) => s.theme);
-  const style = useStore((s) => s.style);
+  const mode = useStore((s) => s.mode);
+  const setMode = useStore((s) => s.setMode);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.setAttribute('data-style', style);
-  }, [theme, style]);
+    document.documentElement.setAttribute('data-mode', mode);
+  }, [theme, mode]);
+  /* Sin WebGL2 no hay kit: se cae a Rendimiento. getGlassEngine() devuelve el
+     motor compartido (un único contexto WebGL2) o null. */
+  useEffect(() => {
+    if (mode === 'glass' && !getGlassEngine()) setMode('performance');
+  }, [mode, setMode]);
   return (
     <ReactFlowProvider>
       <div className="backdrop" aria-hidden="true">
-        <svg className="liquid-filter" focusable="false">
-          <filter id="liquid" x="-10%" y="-10%" width="120%" height="120%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="4" result="n" />
-            <feGaussianBlur in="n" stdDeviation="2" result="nb" />
-            <feDisplacementMap in="SourceGraphic" in2="nb" scale="38" xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-        </svg>
         <div className="bg-gradient" />
+        <div className="bg-radials" />
         <div className="blob blob-a" />
         <div className="blob blob-b" />
         <div className="blob blob-c" />
         <div className="canvas-grid" />
       </div>
       <Shell />
+      <GlassDialogs />
     </ReactFlowProvider>
   );
 }

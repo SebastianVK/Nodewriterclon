@@ -1,0 +1,35 @@
+/* Tailwind para los componentes de liquid glass.
+   Se importan sólo tema y utilidades: el preflight de Tailwind resetearía
+   estilos que la app ya tiene. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* La app cambia de tema con data-theme en <html>, no con prefers-color-scheme:
+   así las clases `dark:` del componente siguen al tema de la app. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Sin preflight, los controles nativos que crean los componentes del kit
+   (botones de GlassButtonGroup/GlassTabs, GlassButton, botones de diálogo...)
+   conservan el fondo gris, el borde outset y el padding del navegador.
+   Replicamos el reset de controles de preflight sólo dentro de los hosts de
+   vidrio y en la capa base: las utilidades de Tailwind y el CSS de la app
+   (sin capa) siguen teniendo prioridad. */
+@layer base {
+  :where(button[data-glass-host], [data-glass-host] :where(button)) {
+    appearance: none;
+    -webkit-appearance: none;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+    border-radius: 0;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    opacity: 1;
+  }
+}

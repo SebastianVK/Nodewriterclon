@@ -42,6 +42,50 @@
   }
 }
 
+/* Modo Liquid glass: fondo estático de gradientes radiales (el snapshot del
+   kit no ve blobs con filter: blur). El fondo animado queda para Rendimiento. */
+.backdrop .bg-radials {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 55% at 8% 10%, color-mix(in srgb, var(--b1) 55%, transparent) 0%, transparent 72%),
+    radial-gradient(ellipse 55% 50% at 94% 90%, color-mix(in srgb, var(--b2) 50%, transparent) 0%, transparent 72%),
+    radial-gradient(ellipse 45% 45% at 55% 50%, color-mix(in srgb, var(--b3) 40%, transparent) 0%, transparent 72%),
+    linear-gradient(125deg, var(--bg1) 0%, var(--bg2) 48%, var(--bg3) 100%);
+}
+
+[data-mode='glass'] .backdrop .bg-gradient,
+[data-mode='glass'] .backdrop .blob {
+  display: none;
+}
+
+[data-mode='glass'] .backdrop .bg-radials {
+  display: block;
+}
+
+/* Modo glass: el vidrio lo aportan los componentes del kit (fases 3-5).
+   Las superficies antiguas quedan planas: sin blur propio ni animaciones
+   decorativas del tema ligero. */
+[data-mode='glass'] .btn,
+[data-mode='glass'] .input,
+[data-mode='glass'] .toolbar,
+[data-mode='glass'] .seg,
+[data-mode='glass'] .composer-inner,
+[data-mode='glass'] .card-node,
+[data-mode='glass'] .group-header,
+[data-mode='glass'] .ctx-menu,
+[data-mode='glass'] .modal-overlay,
+[data-mode='glass'] .modal,
+[data-mode='glass'] .palette,
+[data-mode='glass'] .project-row,
+[data-mode='glass'] .graph-overlay,
+[data-mode='glass'] .graph-topbar,
+[data-mode='glass'] .graph-panel {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .backdrop .blob {
   position: absolute;
   border-radius: 50%;
@@ -273,6 +317,32 @@ label.field-label {
   padding: 0.6rem 0.75rem;
 }
 
+/* Toolbar en glass: contenedor transparente; cada grupo del kit es su
+   propia píldora de vidrio (GlassButtonGroup / GlassTabs). */
+.toolbar.toolbar-glass {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  padding: 0;
+  gap: 0.5rem;
+}
+
+.toolbar-glass .project-name {
+  color: var(--ink);
+}
+
+.toolbar-glass .project-name:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.toolbar-glass .badge {
+  top: 0;
+  right: 0;
+}
+
 @media (max-width: 900px) {
   .toolbar {
     gap: 0.4rem;
@@ -375,22 +445,6 @@ label.field-label {
 [data-theme='light'] .seg-thumb {
   background: rgba(255, 255, 255, 0.95);
   box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(70, 50, 130, 0.2);
-}
-
-/* etiqueta del segmentado de hilos */
-.seg-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.seg-label {
-  font: 500 10px var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-  white-space: nowrap;
-  user-select: none;
 }
 
 /* ============ composer de ideas (UI 2.0) ============ */
@@ -573,6 +627,19 @@ label.field-label {
   }
 }
 
+/* Composer en glass: la superficie la pinta GlassLayer del kit dentro de
+   .composer-inner (host); el marco prismático y la sombra CSS quedan para
+   Rendimiento. El canvas puede salir del host (sombra), así que no se recorta. */
+[data-mode='glass'] .composer {
+  box-shadow: none;
+}
+
+[data-mode='glass'] .composer-inner {
+  inset: 0;
+  border-radius: 18px;
+  overflow: visible;
+}
+
 /* ============ nodos tarjeta ============ */
 
 .card-node {
@@ -611,6 +678,42 @@ label.field-label {
   opacity: 0.25;
 }
 
+/* Tarjetas en glass: GlassCard del kit es la superficie. El host queda
+   transparente cuando el vidrio pinta (lo fuerza el kit); el glow inferior
+   con --card-color y el anillo de selección van como capas hijas. */
+.card-spawn {
+  width: 220px;
+}
+
+.card-glass {
+  overflow: visible;
+  border: 0;
+}
+
+.card-glass .card-body {
+  position: relative;
+  z-index: 2;
+}
+
+.card-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: var(--card-inset);
+}
+
+.card-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 4;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-pale);
+}
+
 /* resplandor que sigue al cursor (prototipo) */
 .card-shine {
   position: absolute;
@@ -632,7 +735,8 @@ label.field-label {
 }
 
 /* badge mono de tipo (codex) */
-.card-type {  display: inline-block;
+.card-type {
+  display: inline-block;
   align-self: flex-start;
   padding: 3px 7px;
   border-radius: 5px;
@@ -688,8 +792,9 @@ label.field-label {
   background: rgba(60, 50, 90, 0.1);
 }
 
-/* tarjeta recién creada por el composer: vuela desde el composer y destella */
-.card-node.fresh {
+/* tarjeta recién creada por el composer: vuela desde el composer y destella
+   (sólo Rendimiento; en glass lo animan los muelles JS de CardNode) */
+[data-mode='performance'] .card-node.fresh {
   animation: sg-deal 0.85s cubic-bezier(0.16, 0.85, 0.25, 1.05), sg-glow 1.5s ease-out;
 }
 
@@ -932,8 +1037,8 @@ label.field-label {
 }
 
 .board .react-flow__edge.animated path.react-flow__edge-path {
-  stroke-dasharray: 7 9;
-  animation: edgeflow 1s linear infinite;
+  stroke-dasharray: none;
+  animation: none;
 }
 
 .board .react-flow__edge.selected .react-flow__edge-path {
@@ -946,9 +1051,123 @@ label.field-label {
   opacity: 0.62;
 }
 
-@keyframes edgeflow {
-  to {
-    stroke-dashoffset: -16;
+/* Conectores en ambos modos: la arista es una línea lisa (sin guiones) y un
+   pulso neón recorre el trazado de origen a destino con ease-in-out. El
+   resumen de grupo conserva su discontinuo. */
+.board .react-flow__edge path.sg-edge-pulse {
+  stroke: #f4fffe;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 12 100;
+  stroke-dashoffset: 12;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 3px rgba(37, 191, 178, 0.95))
+    drop-shadow(0 0 8px rgba(138, 118, 255, 0.6));
+  animation:
+    sg-edge-pulse-move 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite,
+    sg-edge-pulse-fade 3.6s ease-in-out infinite;
+  animation-delay: var(--sg-edge-delay, 0s);
+}
+
+[data-theme='light'] .board .react-flow__edge path.sg-edge-pulse {
+  stroke: #ffffff;
+  filter: drop-shadow(0 0 2px rgba(37, 191, 178, 1))
+    drop-shadow(0 0 6px rgba(90, 69, 214, 0.55))
+    drop-shadow(0 0 1px rgba(20, 90, 110, 0.5));
+}
+
+@keyframes sg-edge-pulse-move {
+  0%,
+  8% {
+    stroke-dashoffset: 12;
+  }
+  64%,
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes sg-edge-pulse-fade {
+  0%,
+  5% {
+    opacity: 0;
+  }
+  14%,
+  60% {
+    opacity: 1;
+  }
+  72%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board .react-flow__edge path.sg-edge-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Codo ajustable de las conexiones rectas: punto medio del segmento libre. */
+.edge-elbow-handle {
+  --elbow-scale: 0.8;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--panel);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--rule), 0 2px 8px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) translate(var(--elbow-x, 0px), var(--elbow-y, 0px))
+    scale(var(--elbow-scale));
+  transition: opacity 120ms ease, transform 120ms ease;
+  touch-action: none;
+  z-index: 6;
+}
+
+.edge-elbow-handle.visible,
+.edge-elbow-handle.dragging {
+  opacity: 1;
+  pointer-events: all;
+  --elbow-scale: 1;
+}
+
+.edge-elbow-handle:hover,
+.edge-elbow-handle.dragging {
+  --elbow-scale: 1.18;
+}
+
+.edge-elbow-handle:active {
+  --elbow-scale: 1.05;
+}
+
+.edge-elbow-handle.dragging {
+  /* Durante el arrastre la posición debe seguir al puntero sin suavizado. */
+  transition: opacity 120ms ease;
+}
+
+.edge-elbow-handle:focus-visible {
+  opacity: 1;
+  pointer-events: all;
+  --elbow-scale: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[data-mode='glass'] .edge-elbow-handle {
+  box-shadow: 0 0 0 1px var(--rule), 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-elbow-handle {
+    transition: none;
   }
 }
 
@@ -1247,6 +1466,39 @@ label.field-label {
   gap: 0.6rem;
   padding: 1rem 1.25rem;
   border-top: 1px solid var(--rule);
+}
+
+/* ============ ajustes (estructural; se viste con el kit en Fase 5) ============ */
+
+.settings-modal {
+  max-width: 460px;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.settings-row .field-label {
+  margin: 0;
+}
+
+.settings-row .seg {
+  flex: 0 1 250px;
+}
+
+.settings-hint {
+  margin: -0.35rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-faint);
 }
 
 /* ============ confirmación de borrado de conexiones ============ */
@@ -1787,7 +2039,6 @@ button.tag-chip {
   flex-shrink: 0;
 }
 
-.codex-entry-dot,
 .codex-row .mention-dot {
   width: 10px;
   height: 10px;
@@ -2460,109 +2711,344 @@ kbd {
   font-size: 0.75rem;
 }
 
-/* ============ liquid glass (variante opcional, UI 2.0) ============ */
+/* ============ Fase 5: diálogos, menús, paleta y paneles (modo glass) ============
+   El vidrio lo aportan GlassDialog / GlassMenu del kit; aquí solo se ajustan
+   medidas y el contenido interno de cada diálogo. Nada de esto aplica en
+   Rendimiento, que conserva su marcado y CSS originales. */
 
-/* Filtro SVG de refraccion (feTurbulence + feDisplacementMap), definido en App.tsx. */
-.liquid-filter {
-  position: absolute;
-  width: 0;
-  height: 0;
+[data-mode='glass'] .glass-dialog-structured {
+  gap: 0;
+  padding: 18px 16px 12px;
+}
+
+[data-mode='glass'] .glass-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 6px 12px;
+  flex: none;
+}
+
+[data-mode='glass'] .glass-dialog-head h2 {
+  margin: 0;
+  min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-[data-style='liquid'] .card-node {
-  border-radius: 26px;
-  backdrop-filter: url(#liquid) blur(14px) saturate(190%) brightness(1.06);
-  -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.06);
+[data-mode='glass'] .glass-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-mid);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-[data-style='liquid'][data-theme='light'] .card-node {
-  box-shadow: var(--g-hi), 0 14px 36px rgba(70, 50, 130, 0.18), var(--card-inset);
+[data-mode='glass'] .glass-icon-btn:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--ink);
 }
 
-[data-style='liquid'] .card-shine {
-  border-radius: 26px;
+[data-mode='glass'] .glass-icon-btn:focus-visible {
+  outline: 2px solid #3291ff;
+  outline-offset: 2px;
 }
 
-/* Luz especular superior (rim light) en cada superficie. */
-[data-style='liquid'] .card-node::after,
-[data-style='liquid'] .modal::after,
-[data-style='liquid'] .palette::after,
-[data-style='liquid'] .toolbar::after {
-  content: '';
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  top: 4px;
-  height: 34%;
-  border-radius: 22px 22px 60% 60%;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), transparent);
+[data-mode='glass'] .glass-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 6px 4px;
+}
+
+[data-mode='glass'] .glass-dialog-body > p {
+  margin: 4px 0 8px;
+}
+
+[data-mode='glass'] .glass-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+  padding: 14px 4px 2px;
+}
+
+[data-mode='glass'] .glass-dialog-medium {
+  width: min(560px, calc(100% - 2rem));
+}
+
+[data-mode='glass'] .glass-dialog-wide {
+  width: min(760px, calc(100% - 2rem));
+}
+
+[data-mode='glass'] .glass-dialog-xwide {
+  width: min(920px, calc(100% - 2rem));
+}
+
+[data-mode='glass'] .glass-dialog-revisions {
+  height: min(560px, calc(100dvh - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+[data-mode='glass'] .glass-dialog-codex {
+  height: min(640px, calc(100dvh - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+[data-mode='glass'] .glass-dialog-export {
+  height: min(620px, calc(100dvh - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+[data-mode='glass'] .glass-dialog-settings {
+  width: min(520px, calc(100% - 2rem));
+}
+
+[data-mode='glass'] .glass-dialog-settings .settings-body {
+  gap: 18px;
+  padding: 4px 6px 2px;
+}
+
+[data-mode='glass'] .glass-dialog-settings .settings-row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+[data-mode='glass'] .glass-prompt-field {
+  margin: 2px 0 0;
+}
+
+/* Editor de tarjeta dentro de GlassDialog */
+[data-mode='glass'] .glass-editor-pane {
+  width: min(720px, calc(100% - 2rem));
+  gap: 0;
+  padding: 18px 18px 12px;
+}
+
+[data-mode='glass'] .glass-editor-pane .modal-header {
+  padding: 2px 6px 10px;
+  border-bottom: none;
+}
+
+[data-mode='glass'] .glass-editor-pane .modal-header h2 {
+  margin: 0;
+}
+
+[data-mode='glass'] .glass-editor-pane .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 6px 8px;
+}
+
+[data-mode='glass'] .glass-editor-pane .modal-footer {
+  flex: none;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--rule);
+}
+
+[data-mode='glass'] .glass-editor-pane.glass-editor-focus {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  padding: 18px 22px 14px;
+}
+
+[data-mode='glass'] .glass-editor-pane.glass-editor-focus .modal-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+[data-mode='glass'] .glass-editor-pane.glass-editor-focus .editor-toolbar,
+[data-mode='glass'] .glass-editor-pane.glass-editor-focus .editor-textarea.focus {
+  width: 100%;
+  max-width: 720px;
+}
+
+/* Revisiones */
+[data-mode='glass'] .glass-dialog-revisions .revision-list {
+  padding: 4px 8px 4px 0;
+  border-right: 1px solid var(--rule);
+}
+
+[data-mode='glass'] .glass-dialog-revisions .revision-detail {
+  padding: 4px 4px 4px 14px;
+}
+
+[data-mode='glass'] .glass-dialog-revisions .revision-restore {
+  align-self: flex-start;
+}
+
+/* Codex */
+[data-mode='glass'] .glass-dialog-codex .codex-list {
+  border-right: 1px solid var(--rule);
+}
+
+[data-mode='glass'] .glass-dialog-codex .codex-filters {
+  padding: 4px 10px 8px 2px;
+}
+
+[data-mode='glass'] .glass-dialog-codex .codex-detail {
+  padding: 4px 4px 4px 16px;
+}
+
+/* Papelera */
+[data-mode='glass'] .glass-dialog-trash .trash-body {
+  padding: 2px 6px 4px;
+}
+
+[data-mode='glass'] .glass-dialog-trash .trash-row {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+/* Exportar */
+[data-mode='glass'] .glass-dialog-tabs {
+  display: flex;
+  flex: none;
+  padding: 2px 4px 10px;
+}
+
+[data-mode='glass'] .glass-dialog-export .export-body {
+  padding: 4px 6px 4px;
+}
+
+/* Ayuda */
+[data-mode='glass'] .glass-dialog-help .help-scroll {
+  padding: 2px 8px 6px 6px;
+}
+
+[data-mode='glass'] .glass-dialog-help .help-body h3:first-child {
+  margin-top: 0;
+}
+
+/* Paleta de búsqueda */
+[data-mode='glass'] .glass-palette-pane {
+  top: 11vh;
+  bottom: auto;
+  width: min(560px, calc(100% - 2rem));
+  gap: 10px;
+  padding: 14px 14px 10px;
+}
+
+[data-mode='glass'] .glass-palette-pane .palette-tags {
+  padding: 0 4px;
+  border-bottom: none;
+}
+
+[data-mode='glass'] .glass-palette-pane .palette-results {
+  max-height: 46vh;
+  padding: 2px 0 0;
+}
+
+[data-mode='glass'] .glass-palette-pane .palette-row {
+  border-radius: 10px;
+}
+
+[data-mode='glass'] .glass-palette-pane .palette-row:hover,
+[data-mode='glass'] .glass-palette-pane .palette-row.active {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+/* Menú contextual con GlassMenu del kit. El trigger real queda invisible
+   sobre el punto del clic; necesita >= 2px de caja para que el motor del kit
+   pueda medir y dibujar el vidrio que crece desde ahí. */
+[data-mode='glass'] .ctx-glass-anchor {
+  position: fixed;
+  width: 4px;
+  height: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 0;
   pointer-events: none;
+  transform: none;
+  z-index: 0;
 }
 
-[data-style='liquid'][data-theme='light'] .card-node::after,
-[data-style='liquid'][data-theme='light'] .modal::after,
-[data-style='liquid'][data-theme='light'] .palette::after,
-[data-style='liquid'][data-theme='light'] .toolbar::after {
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.6), transparent);
+[data-mode='glass'] .ctx-glass-menu {
+  min-width: 224px;
+  max-width: 286px;
+  padding: 6px;
 }
 
-/* El contenido pinta por encima del rim light. */
-[data-style='liquid'] .card-node > .card-body,
-[data-style='liquid'] .modal > *,
-[data-style='liquid'] .palette > *,
-[data-style='liquid'] .toolbar > * {
-  position: relative;
-  z-index: 1;
+[data-mode='glass'] .ctx-glass-menu .ctx-label {
+  padding: 6px 10px 3px;
+  font-size: 0.68rem;
+  color: color-mix(in srgb, currentColor 58%, transparent);
 }
 
-/* Superficies grandes: refraccion suave + radio generoso. */
-[data-style='liquid'] .toolbar,
-[data-style='liquid'] .modal,
-[data-style='liquid'] .palette,
-[data-style='liquid'] .ctx-menu,
-[data-style='liquid'] .composer-inner,
-[data-style='liquid'] .seg,
-[data-style='liquid'] .group-header,
-[data-style='liquid'] .project-row {
-  backdrop-filter: url(#liquid) blur(14px) saturate(190%) brightness(1.06);
-  -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.06);
+[data-mode='glass'] .ctx-glass-menu .ctx-swatches {
+  padding: 2px 10px 5px;
+  gap: 6px;
 }
 
-[data-style='liquid'] .modal,
-[data-style='liquid'] .palette {
-  border-radius: 26px;
+[data-mode='glass'] .ctx-glass-menu .ctx-icons {
+  padding: 2px 10px 5px;
+  gap: 4px;
+  grid-template-columns: repeat(6, 1fr);
 }
 
-[data-style='liquid'] .composer,
-[data-style='liquid'] .prism-border {
-  border-radius: 28px;
+[data-mode='glass'] .ctx-glass-menu .swatch {
+  border-color: color-mix(in srgb, currentColor 18%, transparent);
 }
 
-[data-style='liquid'] .composer-inner {
-  border-radius: 26px;
+[data-mode='glass'] .ctx-glass-menu .swatch.active {
+  border-color: currentColor;
 }
 
-[data-style='liquid'] .composer-mark {
-  border-radius: 50%;
-  box-shadow: inset 1px 1px 2px rgba(255, 255, 255, 0.7), 0 4px 14px rgba(110, 90, 230, 0.35);
+[data-mode='glass'] .ctx-glass-menu .icon-btn {
+  width: 100%;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.65;
 }
 
-[data-style='liquid'] .card-node,
-[data-style='liquid'] .modal,
-[data-style='liquid'] .palette,
-[data-style='liquid'] .toolbar {
-  text-shadow: none;
+[data-mode='glass'] .ctx-glass-menu .icon-btn:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  opacity: 1;
 }
 
-[data-style='liquid'][data-theme='dark'] .card-node .card-summary,
-[data-style='liquid'][data-theme='dark'] .card-node .card-title {
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+[data-mode='glass'] .ctx-glass-menu .icon-btn.active {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+  opacity: 1;
 }
 
-/* Sin movimiento: la refraccion es estatica, pero el sistema lo pide. */
-@media (prefers-reduced-motion: reduce) {
-  [data-style='liquid'] .prism-border i {
-    animation: none;
-  }
+/* Los controles del kit traen su propio anillo de foco (o `outline-none`). */
+[data-mode='glass'] .outline-none:focus-visible {
+  outline: none;
+}
+
+/* Sin preflight de Tailwind (lg.css importa sólo tema/utilidades), el input
+   nativo del kit conserva el borde del navegador: se lo quitamos. */
+[data-mode='glass'] [data-slot='input'] {
+  border: 0;
+  background: transparent;
+}
+
+/* Vista grafo: panel plano opaco sobre el tablero */
+[data-mode='glass'] .graph-overlay {
+  background: var(--paper);
 }
