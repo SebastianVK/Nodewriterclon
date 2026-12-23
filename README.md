@@ -4,6 +4,29 @@ Aplicación de escritorio para escribir historias con un tablero de nodos. Const
 
 Tiene dos modos visuales: **Liquid glass** (kit completo con WebGL2) y **Rendimiento** (vidrio CSS ligero), con variantes clara y oscura. Los conectores admiten anclaje Anclado/Flotante, trazado Curvo/Recto, codo ajustable y un pulso neón de origen a destino.
 
+## Datos y almacenamiento
+
+En la app de escritorio (Tauri) cada proyecto se guarda en disco:
+
+```
+%APPDATA%/StoryGraph/
+  projects/<project-id>/
+    project.json       # formato storygraph-backup v1 (el mismo del backup .zip)
+    project.json.bak   # versión anterior
+    images/<image-id>.<ext>
+  migration-v1.json    # marcador de la migración one-shot
+```
+
+- Autosave con debounce (~800 ms), cola serial por proyecto y volcado al cerrar la ventana.
+- Escritura atómica (`tmp` → `fsync` → `rename`) con `.bak` de la versión anterior.
+- Imágenes servidas por protocolo propio `sg://` (`convertFileSrc`), no en base64.
+- La primera vez copia `localStorage['storygraph-v2']` y las imágenes de Dexie
+  (`storygraph-images`) al disco sin borrar el origen. Los ajustes (tema, modo, conectores y
+  último proyecto) siguen en `localStorage['storygraph-settings']`.
+- En navegador (`npm run dev`) no hay disco: sigue usando `localStorage['storygraph-v2']` +
+  Dexie, y el backup `.zip` se genera/lee con JSZip.
+- `STORYGRAPH_DATA_DIR` permite usar otra carpeta de datos (útil para pruebas).
+
 ## Desarrollo
 
 Requisitos: Node.js 22+, npm y Rust estable (para la app de escritorio).

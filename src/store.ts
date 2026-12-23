@@ -23,6 +23,10 @@ import {
   isGroupNodeId,
 } from './types';
 import { classifyIdea, detectName, IDEA_CODEX, IDEA_STYLE } from './composer';
+import { isTauri } from './tauri';
+
+/** En Tauri los proyectos viven en disco; el store sólo persiste ajustes. */
+const DISK_BACKEND = isTauri();
 
 /** Instantánea de estado para deshacer/rehacer (por referencia: barato). */
 export interface HistoryEntry {
@@ -61,7 +65,7 @@ export function runHistoryBatch(fn: () => void): void {
 /** Modo visual de la app: kit Liquid glass o vidrio CSS ligero (Rendimiento). */
 export type DisplayMode = 'glass' | 'performance';
 
-interface StoryState {
+export interface StoryState {
   projects: Project[];
   currentId: string | null;
   theme: 'dark' | 'light';
@@ -79,6 +83,9 @@ interface StoryState {
   deleteProject: (id: string) => void;
   openProject: (id: string | null) => void;
   importProject: (p: Project, images?: BackupImage[]) => void;
+
+  /** Reemplaza proyectos/actual sin registrar historial (carga inicial desde disco). */
+  hydrateProjects: (projects: Project[], currentId: string | null) => void;
 
   addCard: (x: number, y: number) => Card | null;
   /** Idea del composer: clasifica texto y crea tarjeta (+codex si aplica) en un solo paso. */
@@ -230,11 +237,16 @@ export function currentProject(s: StoryState): Project | null {
   return s.projects.find((p) => p.id === s.currentId) ?? null;
 }
 
-/** Ids `img://` referenciados por cualquier tarjeta (incluso en la papelera). */
-function validImageIds(state: StoryState): Set<string> {
-  const ids = new Set<string>();
+/** Ids `img://` referenciados por proyecto (incluye papelera e historial). */
+function validImageIdsByProject(state: StoryState): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
   const scan = (projects: Project[]) => {
     for (const p of projects) {
+      let ids = map.get(p.id);
+      if (!ids) {
+        ids = new Set<string>();
+        map.set(p.id, ids);
+      }
       for (const c of p.cards) {
         for (const id of collectImgIds(c.content)) ids.add(id);
       }
@@ -244,14 +256,14 @@ function validImageIds(state: StoryState): Set<string> {
   // El historial puede restaurar tarjetas con imágenes: no purgarlas.
   for (const e of state.past) scan(e.projects);
   for (const e of state.future) scan(e.projects);
-  return ids;
+  return map;
 }
 
 let purgeTimer: ReturnType<typeof setTimeout> | null = null;
 function scheduleImagePurge(): void {
   if (purgeTimer) clearTimeout(purgeTimer);
   purgeTimer = setTimeout(() => {
-    void purgeOrphans(validImageIds(useStore.getState())).catch(() => undefined);
+    void purgeOrphans(validImageIdsByProject(useStore.getState())).catch(() => undefined);
   }, 1500);
 }
 
@@ -320,10 +332,14 @@ export const useStore = create<StoryState>()(
 
       openProject: (id) => set({ currentId: id }),
 
+      hydrateProjects: (projects, currentId) => {
+        rawSet({ projects, currentId, past: [], future: [] });
+      },
+
       importProject: (p, images) => {
         const fresh = remapProject(p);
         set((s) => ({ projects: [...s.projects, fresh], currentId: fresh.id }));
-        if (images?.length) void importImages(images).catch(() => undefined);
+        if (images?.length) void importImages(images, fresh.id).catch(() => undefined);
       },
 
       addCard: (x, y) => {
@@ -707,18 +723,42 @@ export const useStore = create<StoryState>()(
       };
     },
     {
-      name: 'storygraph-v2',
+      name: DISK_BACKEND ? 'storygraph-settings' : 'storygraph-v2',
       version: 2,
-      partialize: (s) => ({
-        projects: s.projects,
-        currentId: s.currentId,
-        theme: s.theme,
-        mode: s.mode,
-        linkAnchor: s.linkAnchor,
-        linkRoute: s.linkRoute,
-      }),
+      partialize: (s) =>
+        (DISK_BACKEND
+          ? {
+              currentId: s.currentId,
+              theme: s.theme,
+              mode: s.mode,
+              linkAnchor: s.linkAnchor,
+              linkRoute: s.linkRoute,
+            }
+          : {
+              projects: s.projects,
+              currentId: s.currentId,
+              theme: s.theme,
+              mode: s.mode,
+              linkAnchor: s.linkAnchor,
+              linkRoute: s.linkRoute,
+            }) as StoryState,
       merge: (persisted, current) => {
-        const p = persisted as unknown as Record<string, unknown>;
+        const p = persisted as unknown as Record<string, unknown> | undefined;
+        if (DISK_BACKEND) {
+          // Los proyectos llegan de disco (persistence.ts); aquí sólo ajustes.
+          if (!p || typeof p !== 'object') return current;
+          const rest: Partial<StoryState> = {};
+          if (p.theme === 'light' || p.theme === 'dark') rest.theme = p.theme;
+          if (p.mode === 'glass' || p.mode === 'performance') rest.mode = p.mode;
+          if (p.linkAnchor === 'anchored' || p.linkAnchor === 'floating') {
+            rest.linkAnchor = p.linkAnchor;
+          }
+          if (p.linkRoute === 'curved' || p.linkRoute === 'orthogonal') {
+            rest.linkRoute = p.linkRoute;
+          }
+          if (typeof p.currentId === 'string') rest.currentId = p.currentId;
+          return { ...current, ...rest };
+        }
         if (p && Array.isArray(p.projects)) {
           // `style` (Normal/Liquid) es del modelo viejo: se ignora y se quita.
           const rest: Record<string, unknown> = { ...p };

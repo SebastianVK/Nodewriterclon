@@ -1,8 +1,12 @@
+mod storage;
+
 use std::sync::OnceLock;
 use std::time::Instant;
 
 use tauri::webview::PageLoadEvent;
 use tauri::{LogicalSize, Manager};
+
+use storage::StorageState;
 
 /// Marca de tiempo del inicio del proceso, para diagnóstico de arranque.
 static START: OnceLock<Instant> = OnceLock::new();
@@ -67,8 +71,30 @@ fn fit_window_to_screen(app: &tauri::AppHandle) {
 pub fn run() {
   start_instant();
 
+  let storage_state = StorageState::from_env_or_default();
+  let _ = std::fs::create_dir_all(storage_state.projects_dir());
+
   tauri::Builder::default()
-    .invoke_handler(tauri::generate_handler![frontend_ready])
+    .manage(storage_state)
+    .register_uri_scheme_protocol("sg", |ctx, request| {
+      let state = ctx.app_handle().state::<StorageState>();
+      storage::handle_sg_request(state.inner(), &request)
+    })
+    .invoke_handler(tauri::generate_handler![
+      frontend_ready,
+      storage::list_projects,
+      storage::load_project,
+      storage::save_project,
+      storage::delete_project,
+      storage::put_image,
+      storage::get_image,
+      storage::list_images,
+      storage::purge_images,
+      storage::export_project_zip,
+      storage::import_project_zip,
+      storage::storage_status,
+      storage::mark_migrated
+    ])
     .on_page_load(|_webview, payload| {
       if matches!(payload.event(), PageLoadEvent::Finished) {
         trace_startup("page_load_finished");

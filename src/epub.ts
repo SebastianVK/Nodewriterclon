@@ -56,7 +56,7 @@ export async function buildEpub(
   const imgs: ImgMap = new Map();
   const idSet = [...new Set(body.flatMap((c) => collectImgIds(c.content || '')))];
   for (const id of idSet) {
-    const meta = await imageData(id);
+    const meta = await imageData(id, projectId);
     if (!meta) continue;
     imgs.set(id, meta);
     zip.file(
@@ -96,11 +96,12 @@ export async function printDocument(
   projectName: string,
   seq: Card[],
   withSummaries: boolean,
+  projectId?: string,
 ): Promise<void> {
   const body = seq.filter((c) => c.type !== 'start');
   const blocks = await Promise.all(
     body.map(async (c) => {
-      const html = await resolveImgRefs(markdownToHtml(c.content || ''));
+      const html = await resolveImgRefs(markdownToHtml(c.content || ''), projectId);
       return (
         `<section><h2>${escXml(cardLabel(c))}</h2>` +
         (withSummaries && c.summary ? `<p class="sum">${escXml(c.summary)}</p>` : '') +
