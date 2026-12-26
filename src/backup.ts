@@ -1,4 +1,6 @@
 import JSZip from 'jszip';
+import { base64ToBytes, bytesToBase64 } from './base64';
+import { isTauri, tauriStorage } from './tauri';
 import type {
   Card,
   CodexEntry,
@@ -101,13 +103,15 @@ function normalizeStorygraph(o: Record<string, unknown>): Project {
   });
   const connections: Connection[] = (Array.isArray(o.connections) ? o.connections : []).map((r) => {
     const c = (r ?? {}) as Record<string, unknown>;
-    return {
+    const conn: Connection = {
       id: str(c.id, uid()),
       source: String(c.source ?? ''),
       target: String(c.target ?? ''),
       sourceHandle: handleOrNull(c.sourceHandle),
       targetHandle: handleOrNull(c.targetHandle),
     };
+    if (typeof c.elbow === 'number' && Number.isFinite(c.elbow)) conn.elbow = c.elbow;
+    return conn;
   });
   const groups: Group[] = (Array.isArray(o.groups) ? o.groups : []).map((r) => {
     const g = (r ?? {}) as Record<string, unknown>;
@@ -185,11 +189,13 @@ function normalizeNodeWriter(
   });
   const connections: Connection[] = (Array.isArray(nw.connections) ? nw.connections : []).map((r) => {
     const c = (r ?? {}) as Record<string, unknown>;
-    return {
+    const conn: Connection = {
       id: String(c.id ?? uid()),
       source: String(c.source_card_id ?? c.source ?? ''),
       target: String(c.target_card_id ?? c.target ?? ''),
     };
+    if (typeof c.elbow === 'number' && Number.isFinite(c.elbow)) conn.elbow = c.elbow;
+    return conn;
   });
   const groups: Group[] = (Array.isArray(nw.groups) ? nw.groups : []).map((r) => {
     const g = (r ?? {}) as Record<string, unknown>;
@@ -345,6 +351,12 @@ export interface BackupWithImages {
 }
 
 export async function exportBackupZip(project: Project, images: BackupImage[]): Promise<Blob> {
+  if (isTauri()) {
+    // En Tauri el ZIP lo genera Rust leyendo project.json + images/ del disco.
+    // El llamador debe haber hecho flushPersistence() antes para que esté al día.
+    const bytes = await tauriStorage.exportProjectZip(project.id);
+    return new Blob([new Uint8Array(bytes)], { type: 'application/zip' });
+  }
   const zip = new JSZip();
   zip.file(
     'project.json',
@@ -370,6 +382,23 @@ export async function exportBackupZip(project: Project, images: BackupImage[]): 
 }
 
 export async function parseBackupZip(buf: ArrayBuffer): Promise<BackupWithImages> {
+  if (isTauri()) {
+    const imported = await tauriStorage.importProjectZip(bytesToBase64(new Uint8Array(buf)));
+    const parsed = parseBackupJson(imported.projectJson);
+    const images: BackupImage[] = imported.images.map((img) => {
+      const bytes = base64ToBytes(img.dataBase64);
+      return {
+        id: img.id,
+        blob: new Blob([bytes], { type: img.mime }),
+        mime: img.mime,
+        ext: img.ext,
+        name: img.name,
+        w: img.w,
+        h: img.h,
+      };
+    });
+    return { parsed, images };
+  }
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(buf);

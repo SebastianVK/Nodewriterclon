@@ -1,6 +1,6 @@
 # Plan de migración a Tauri 2 + Rust
 
-> Estado: propuesta. No se ha modificado código de la app.
+> Estado: Fase 1 (shell Tauri) y Fase 2 (persistencia en disco) implementadas. Fases 3–5 pendientes.
 > Objetivo principal: **que StoryGraph abra en ~0,5–1 s** en lugar de los 4–13 s actuales.
 > Objetivos secundarios: **dos proyectos a la vez** (multi-ventana / panel de referencia) y
 > **copiar tarjetas entre proyectos**.
@@ -142,7 +142,7 @@ Cada fase deja la app funcionando y es reversible. No hay big bang.
 
 > Esta fase sola ya cumple el objetivo principal. Las siguientes son mejoras.
 
-### Fase 2 — Persistencia en disco (3–5 días)
+### Fase 2 — Persistencia en disco (3–5 días) ✓
 
 - Estructura por proyecto (ver §5).
 - Comandos Rust: `list_projects`, `load_project`, `save_project`, `delete_project`,
@@ -158,6 +158,14 @@ Cada fase deja la app funcionando y es reversible. No hay big bang.
 
 **Criterio de salida:** abrir proyecto de 500 tarjetas en < 200 ms; ningún dato perdido tras
 la migración; el backup v1 sigue exportándose e importándose igual.
+
+**Implementación:** `src-tauri/src/storage.rs` (comandos, protocolo `sg://`, escritura atómica
+con `.tmp` + `fsync` + `rename`, `.bak`, lock por proyecto, ZIP v1 y marcador
+`migration-v1.json`), `src/persistence.ts` (init/migración/autosave 800 ms/flush al cerrar),
+`src/images.ts` (adaptador Tauri/Dexie), `src/tauri.ts` y tipos TS generados con `ts-rs` en
+`src/bindings/`. Raíz de datos: `%APPDATA%/StoryGraph` (override `STORYGRAPH_DATA_DIR`).
+Medido en esta máquina: `load_project` de 500 tarjetas en 8–14 ms por IPC (≈0,6 s hasta pintar
+los 500 nodos en WebView2); 16 tests Rust, smoke de escritorio y fallback web en verde.
 
 ### Fase 3 — Dos proyectos a la vez (2–4 días)
 

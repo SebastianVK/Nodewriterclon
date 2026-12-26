@@ -120,6 +120,8 @@ import {
   type ParsedBackup,
 } from './backup';
 import { collectImgIds, getImages, isImageFile, putImage, resolveImgRefs } from './images';
+import { flushPersistence } from './persistence';
+import { isTauri } from './tauri';
 
 const nodeTypes = { card: CardNode, group: GroupNode };
 const edgeTypes = { thread: ThreadEdge };
@@ -633,11 +635,12 @@ function CardEditor({
   }
 
   async function insertImages(files: File[]) {
+    if (!project) return;
     const imgs = files.filter(isImageFile).slice(0, 10);
     const parts: string[] = [];
     for (const f of imgs) {
       try {
-        const { id, name } = await putImage(f);
+        const { id, name } = await putImage(f, project.id);
         parts.push(`![${name.replace(/\.[^.]+$/, '')}](img://${id})`);
       } catch {
         /* formato no soportado o sin espacio */
@@ -1632,7 +1635,9 @@ function ExportModal({ onClose }: { onClose: () => void }) {
   const [withSummaries, setWithSummaries] = useState(false);
   const [busy, setBusy] = useState(false);
   const [busyZip, setBusyZip] = useState(false);
+  const [zipError, setZipError] = useState('');
   const [previewHtml, setPreviewHtml] = useState<Record<string, string>>({});
+  const projectId = project?.id;
   const seq = useMemo(
     () => (project ? orderFromStart(project.cards, project.connections) : []),
     [project],
@@ -1643,11 +1648,11 @@ function ExportModal({ onClose }: { onClose: () => void }) {
     let alive = true;
     (async () => {
       const out: Record<string, string> = {};
-      for (const c of body) out[c.id] = await resolveImgRefs(markdownToHtml(c.content));
+      for (const c of body) out[c.id] = await resolveImgRefs(markdownToHtml(c.content), projectId);
       if (alive) setPreviewHtml(out);
     })();
     return () => { alive = false; };
-  }, [tab, body]);
+  }, [tab, body, projectId]);
   if (!project) return null;
   const totalWords = body.reduce((n, c) => n + wordCount(c.content), 0);
 
@@ -1663,11 +1668,23 @@ function ExportModal({ onClose }: { onClose: () => void }) {
 
   async function downloadZip() {
     setBusyZip(true);
+    setZipError('');
     try {
-      const ids = new Set(project!.cards.flatMap((c) => collectImgIds(c.content)));
-      const images = await getImages([...ids]);
+      if (isTauri()) {
+        // El ZIP lo genera Rust desde disco: primero hay que vaciar el autosave.
+        const flushed = await flushPersistence();
+        if (!flushed.ok) throw new Error(flushed.errors.join('\n'));
+      }
+      const images = isTauri()
+        ? []
+        : await getImages(
+            [...new Set(project!.cards.flatMap((c) => collectImgIds(c.content)))],
+            project!.id,
+          );
       const blob = await exportBackupZip(project!, images);
       downloadBlob(`${project!.name}.storygraph.zip`, blob);
+    } catch (err) {
+      setZipError(err instanceof Error ? err.message : 'No se pudo exportar el ZIP.');
     } finally {
       setBusyZip(false);
     }
@@ -1726,7 +1743,7 @@ function ExportModal({ onClose }: { onClose: () => void }) {
                 </button>
                 <button
                   className="btn btn-secondary"
-                  onClick={() => printDocument(project.name, seq, withSummaries)}
+                  onClick={() => printDocument(project.name, seq, withSummaries, project.id)}
                 >
                   <Printer size={16} /> PDF (imprimir)
                 </button>
@@ -1736,6 +1753,7 @@ function ExportModal({ onClose }: { onClose: () => void }) {
                 <button className="btn btn-secondary" disabled={busyZip} onClick={downloadZip}>
                   <FileArchive size={16} /> {busyZip ? 'Generando…' : 'Backup .zip'}
                 </button>
+                {zipError && <p className="warn">{zipError}</p>}
                 <button
                   className="btn btn-secondary"
                   onClick={() => download(`${project.name}.storygraph.json`, exportBackup(project), 'application/json')}

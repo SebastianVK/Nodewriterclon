@@ -1,6 +1,8 @@
 import Dexie, { type Table } from 'dexie';
 import { uid } from './types';
 import type { BackupImage } from './backup';
+import { base64ToBytes, blobToBase64, bytesToBase64 } from './base64';
+import { isTauri, sgImageUrl, tauriStorage } from './tauri';
 
 export interface ImageRec {
   id: string;
@@ -26,6 +28,59 @@ const db = new ImageDB();
 const MAX_DIM = 1600;
 const QUALITY = 0.85;
 const IMG_ID = /[A-Za-z0-9_-]+/;
+
+/* Proyecto activo para las funciones que no reciben projectId explícito
+   (las llama la UI sobre el proyecto abierto). persistence.ts lo mantiene al día. */
+let activeProjectId: string | null = null;
+
+export function setActiveProjectId(id: string | null): void {
+  activeProjectId = id;
+}
+
+function projectFor(projectId?: string): string | null {
+  return projectId ?? activeProjectId;
+}
+
+/* Caché de ids existentes por proyecto en modo Tauri (para saber si `img://id`
+   existe antes de devolver la URL del protocolo sg://). */
+const tauriImageSets = new Map<string, Set<string>>();
+const tauriImageLoads = new Map<string, Promise<Set<string>>>();
+
+async function tauriSetFor(projectId: string): Promise<Set<string>> {
+  const hit = tauriImageSets.get(projectId);
+  if (hit) return hit;
+  const inflight = tauriImageLoads.get(projectId);
+  if (inflight) return inflight;
+  const load = tauriStorage
+    .listImages(projectId)
+    .catch(() => [])
+    .then((list) => {
+      const set = new Set(list.map((i) => i.id));
+      tauriImageSets.set(projectId, set);
+      tauriImageLoads.delete(projectId);
+      return set;
+    });
+  tauriImageLoads.set(projectId, load);
+  return load;
+}
+
+/* Escrituras de imágenes en curso en modo Tauri: el cierre debe esperarlas. */
+const pendingWrites = new Set<Promise<unknown>>();
+
+function trackWrite<T>(promise: Promise<T>): Promise<T> {
+  pendingWrites.add(promise);
+  const done = () => {
+    pendingWrites.delete(promise);
+  };
+  promise.then(done, done);
+  return promise;
+}
+
+export async function flushPendingImageWrites(): Promise<void> {
+  while (pendingWrites.size > 0) {
+    await Promise.allSettled([...pendingWrites]);
+  }
+}
 
 function extFor(mime: string): string {
   if (mime === 'image/jpeg') return 'jpg';
@@ -95,11 +150,24 @@ export function isImageFile(f: File): boolean {
 }
 
 /** Comprime y guarda una imagen; devuelve la referencia para el markdown. */
-export async function putImage(file: File): Promise<{ id: string; name: string }> {
+export async function putImage(
+  file: File,
+  projectId?: string,
+): Promise<{ id: string; name: string }> {
   if (!isImageFile(file)) throw new Error('Formato de imagen no soportado (SVG no permitido).');
   const { blob, mime, w, h } = await compress(file);
   const id = uid();
-  const rec: ImageRec = { id, blob, mime, ext: extFor(mime), name: file.name, w, h, createdAt: new Date().toISOString() };
+  const ext = extFor(mime);
+  if (isTauri()) {
+    const pid = projectFor(projectId);
+    if (!pid) throw new Error('No hay un proyecto activo para guardar la imagen.');
+    const dataBase64 = await blobToBase64(blob);
+    await trackWrite(tauriStorage.putImage(pid, id, ext, dataBase64));
+    const set = await tauriSetFor(pid);
+    set.add(id);
+    return { id, name: file.name };
+  }
+  const rec: ImageRec = { id, blob, mime, ext, name: file.name, w, h, createdAt: new Date().toISOString() };
   await db.images.put(rec);
   return { id, name: file.name };
 }
@@ -116,17 +184,25 @@ async function blobUrl(id: string): Promise<string | null> {
   return url;
 }
 
-/** objectURL de una imagen (con caché). */
-export async function imageUrl(id: string): Promise<string | null> {
+/** URL de una imagen: `sg://` en Tauri (protocolo propio) u objectURL en web. */
+export async function imageUrl(id: string, projectId?: string): Promise<string | null> {
+  if (isTauri()) {
+    const pid = projectFor(projectId);
+    if (!pid) return null;
+    await flushPendingImageWrites();
+    const set = await tauriSetFor(pid);
+    if (!set.has(id)) return null;
+    return sgImageUrl(pid, id);
+  }
   return blobUrl(id);
 }
 
-/** Reemplaza `src="img://id"` por objectURL; si falta la imagen, elimina el <img>. */
-export async function resolveImgRefs(html: string): Promise<string> {
+/** Reemplaza `src="img://id"` por la URL real; si falta la imagen, elimina el <img>. */
+export async function resolveImgRefs(html: string, projectId?: string): Promise<string> {
   if (!html || !html.includes('img://')) return html;
   const ids = [...html.matchAll(/src="img:\/\/([A-Za-z0-9_-]+)"/g)].map((m) => m[1]);
   const map = new Map<string, string | null>();
-  for (const id of new Set(ids)) map.set(id, await blobUrl(id));
+  for (const id of new Set(ids)) map.set(id, await imageUrl(id, projectId));
   return html
     .replace(/<img[^>]*src="img:\/\/[A-Za-z0-9_-]+"[^>]*>/g, (tag) => {
       const id = tag.match(/src="img:\/\/([A-Za-z0-9_-]+)"/)?.[1] ?? '';
@@ -135,22 +211,10 @@ export async function resolveImgRefs(html: string): Promise<string> {
     });
 }
 
-/** data URL (base64) de una imagen. */
-async function blobToDataUrl(blob: Blob): Promise<string> {
-  const buf = await blob.arrayBuffer();
-  let bin = '';
-  const bytes = new Uint8Array(buf);
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return `data:${blob.type || 'image/png'};base64,${btoa(bin)}`;
-}
-
 /** data URL (base64) de una imagen, para EPUB/impresión. */
-export async function imageDataUrl(id: string): Promise<string | null> {
-  const rec = await db.images.get(id);
-  if (!rec) return null;
-  return blobToDataUrl(rec.blob);
+export async function imageDataUrl(id: string, projectId?: string): Promise<string | null> {
+  const data = await imageData(id, projectId);
+  return data?.dataUrl ?? null;
 }
 
 export interface ImageBlobMeta {
@@ -160,29 +224,80 @@ export interface ImageBlobMeta {
 }
 
 /** data URL + metadatos (EPUB). */
-export async function imageData(id: string): Promise<ImageBlobMeta | null> {
+export async function imageData(id: string, projectId?: string): Promise<ImageBlobMeta | null> {
+  if (isTauri()) {
+    const pid = projectFor(projectId);
+    if (!pid) return null;
+    await flushPendingImageWrites();
+    try {
+      const f = await tauriStorage.getImage(pid, id);
+      return {
+        dataUrl: `data:${f.mime};base64,${f.dataBase64}`,
+        mime: f.mime,
+        ext: f.ext,
+      };
+    } catch {
+      return null;
+    }
+  }
   const rec = await db.images.get(id);
   if (!rec) return null;
-  return { dataUrl: await blobToDataUrl(rec.blob), mime: rec.mime, ext: rec.ext };
+  const bytes = new Uint8Array(await rec.blob.arrayBuffer());
+  return {
+    dataUrl: `data:${rec.blob.type || 'image/png'};base64,${bytesToBase64(bytes)}`,
+    mime: rec.mime,
+    ext: rec.ext,
+  };
 }
 
-export async function getImage(id: string): Promise<BackupImage | null> {
+export async function getImage(id: string, projectId?: string): Promise<BackupImage | null> {
+  if (isTauri()) {
+    const pid = projectFor(projectId);
+    if (!pid) return null;
+    try {
+      const f = await tauriStorage.getImage(pid, id);
+      const bytes = base64ToBytes(f.dataBase64);
+      return {
+        id: f.id,
+        blob: new Blob([bytes.buffer as ArrayBuffer], { type: f.mime }),
+        mime: f.mime,
+        ext: f.ext,
+        name: f.name,
+        w: 0,
+        h: 0,
+      };
+    } catch {
+      return null;
+    }
+  }
   const rec = await db.images.get(id);
   if (!rec) return null;
   return { id: rec.id, blob: rec.blob, mime: rec.mime, ext: rec.ext, name: rec.name, w: rec.w, h: rec.h };
 }
 
-export async function getImages(ids: string[]): Promise<BackupImage[]> {
+export async function getImages(ids: string[], projectId?: string): Promise<BackupImage[]> {
   const out: BackupImage[] = [];
   for (const id of ids) {
-    const img = await getImage(id);
+    const img = await getImage(id, projectId);
     if (img) out.push(img);
   }
   return out;
 }
 
 /** Inserta imágenes importadas (del ZIP). No pisa existentes. */
-export async function importImages(imgs: BackupImage[]): Promise<void> {
+export async function importImages(imgs: BackupImage[], projectId?: string): Promise<void> {
+  if (isTauri()) {
+    const pid = projectFor(projectId);
+    if (!pid) throw new Error('No hay un proyecto activo para importar imágenes.');
+    const existing = await tauriSetFor(pid);
+    for (const i of imgs) {
+      if (existing.has(i.id)) continue;
+      const dataBase64 = await blobToBase64(i.blob);
+      await trackWrite(tauriStorage.putImage(pid, i.id, i.ext, dataBase64));
+      existing.add(i.id);
+    }
+    return;
+  }
   for (const i of imgs) {
     const exists = await db.images.get(i.id);
     if (exists) continue;
@@ -200,8 +315,43 @@ export async function importImages(imgs: BackupImage[]): Promise<void> {
 }
 
 /** Borra imágenes que ninguna tarjeta de ningún proyecto referencia. */
-export async function purgeOrphans(validIds: Set<string>): Promise<void> {
+export async function purgeOrphans(
+  valid: Set<string> | Map<string, Set<string>>,
+  projectIds?: string[],
+): Promise<void> {
+  if (isTauri()) {
+    const entries: [string, Set<string>][] =
+      valid instanceof Map
+        ? [...valid.entries()]
+        : (
+            projectIds && projectIds.length > 0
+              ? projectIds
+              : activeProjectId
+                ? [activeProjectId]
+                : []
+          ).map((pid) => [pid, valid]);
+    for (const [pid, set] of entries) {
+      const removed = await tauriStorage.purgeImages(pid, [...set]).catch(() => []);
+      if (removed.length) {
+        const cache = tauriImageSets.get(pid);
+        if (cache) for (const id of removed) cache.delete(id);
+      }
+    }
+    return;
+  }
+  const all = valid instanceof Map ? valid : new Set([...(valid as Set<string>)]);
+  const union = new Set<string>();
+  if (all instanceof Map) {
+    for (const s of all.values()) for (const id of s) union.add(id);
+  } else {
+    for (const id of all) union.add(id);
+  }
   const keys = await db.images.toCollection().primaryKeys();
-  const dead = keys.filter((k) => typeof k === 'string' && !validIds.has(k));
+  const dead = keys.filter((k) => typeof k === 'string' && !union.has(k));
   if (dead.length) await db.images.bulkDelete(dead as string[]);
+}
+
+/** Solo migración (Fase 2): lee las imágenes antiguas de Dexie antes de copiarlas a disco. */
+export async function getLegacyImages(): Promise<ImageRec[]> {
+  return db.images.toArray();
 }
